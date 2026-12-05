@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Эскиз букета · Последний букет</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f1f3ee,#0f1714);--ink:light-dark(#15231d,#e5ece7);--muted:light-dark(#55665e,#9aaba2);--card:light-dark(#ffffff,#16211c);--line:light-dark(#ccd5ce,#2b3a33);--acc:light-dark(#b4405b,#f0849b)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh;display:flex;flex-direction:column}
+header{padding:16px max(16px,4vw) 8px;display:flex;flex-direction:column;gap:4px}
+h1{margin:0;font-size:clamp(22px,4vw,32px);font-weight:600}
+.idea{color:var(--muted);max-width:60ch}
+.tag{align-self:flex-start;font-size:12px;font-weight:600;letter-spacing:.04em;color:var(--acc);border:1px solid var(--acc);border-radius:999px;padding:1px 10px}
+#stage{flex:1;min-height:58vh;position:relative}
+#stage canvas{display:block;width:100%;height:100%;position:absolute;inset:0}
+.views{display:flex;gap:8px;flex-wrap:wrap;padding:8px max(16px,4vw)}
+.views button{font:inherit;font-size:14px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.views button[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
+ul{list-style:none;margin:0;padding:8px max(16px,4vw) 20px;display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px}
+li{display:flex;align-items:center;gap:8px}
+li i{width:14px;height:14px;border-radius:50%;border:1px solid var(--line);display:inline-block}
+.err{padding:24px;color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <span class="tag">Эскиз, не фото</span>
+  <h1 id="name">Букет</h1>
+  <p class="idea" id="idea"></p>
+</header>
+<div id="stage" aria-label="3D-эскиз букета, его можно вращать"></div>
+<div class="views" role="group" aria-label="Слои флориста">
+  <button type="button" data-layer="all" aria-pressed="true">Все</button>
+  <button type="button" data-layer="greenery" aria-pressed="false">1. Зелень</button>
+  <button type="button" data-layer="focal" aria-pressed="false">2. Главные</button>
+  <button type="button" data-layer="secondary" aria-pressed="false">3. Второстепенные</button>
+  <button type="button" data-view="top" aria-pressed="false">Вид сверху</button>
+</div>
+<ul id="legend"></ul>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+  const SAMPLE = {n:'Утро учителя',i:'Пудровая роза в центре, белое облако вокруг, серебристая зелень по краю',s:[
+    {sp:'rose_spray',name:'Роза кустовая пудровый',c:'#E8B4B0',r:'focal',q:3,l:50},
+    {sp:'eustoma',name:'Эустома белый',c:'#F7F5EE',r:'secondary',q:2,l:60},
+    {sp:'gypsophila',name:'Гипсофила белый',c:'#FFFFFF',r:'filler',q:1,l:70},
+    {sp:'eucalyptus',name:'Эвкалипт цинерея серо-зелёный',c:'#8FA89B',r:'greenery',q:2,l:60}]};
+  function decode(){
+    try{const h=location.hash.slice(1);if(!h)return SAMPLE;const b=h.replace(/-/g,'+').replace(/_/g,'/');
+      const bin=atob(b+'='.repeat((4-b.length%4)%4));const bytes=Uint8Array.from(bin,c=>c.charCodeAt(0));
+      return JSON.parse(new TextDecoder().decode(bytes));}catch(e){return SAMPLE;}
+  }
+  const data=decode();
+  document.getElementById('name').textContent=data.n||'Букет';
+  document.getElementById('idea').textContent=data.i||'';
+  const legend=document.getElementById('legend');
+  for(const s of data.s){const li=document.createElement('li');const i=document.createElement('i');i.style.background=s.c;li.append(i,document.createTextNode(`${s.name} × ${s.q}`));legend.append(li);}
+
+  const stage=document.getElementById('stage');
+  if(!window.THREE){stage.innerHTML='<p class="err">3D не загрузился. Состав букета — ниже.</p>';}
+  else{
+    const scene=new THREE.Scene();
+    const camera=new THREE.PerspectiveCamera(38,1,0.1,100);
+    camera.position.set(0,1.05,2.3);
+    const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+    renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+    stage.append(renderer.domElement);
+    scene.add(new THREE.HemisphereLight(0xffffff,0x6b7a70,0.9));
+    const sun=new THREE.DirectionalLight(0xffffff,0.8);sun.position.set(2,3,2);scene.add(sun);
+    const controls=new THREE.OrbitControls(camera,renderer.domElement);
+    controls.target.set(0,0.8,0);controls.enableDamping=true;controls.autoRotate=!matchMedia('(prefers-reduced-motion: reduce)').matches;controls.autoRotateSpeed=1.2;
+
+    const groups={greenery:new THREE.Group(),focal:new THREE.Group(),secondary:new THREE.Group(),filler:new THREE.Group()};
+    Object.values(groups).forEach(g=>scene.add(g));
+    const stemMat=new THREE.MeshLambertMaterial({color:0x3f6b3a});
+    const golden=Math.PI*(3-Math.sqrt(5));
+    const items=[];for(const s of data.s)for(let k=0;k<s.q;k++)items.push(s);
+    const order={greenery:0,focal:1,secondary:2,filler:3};
+    items.sort((a,b)=>order[a.r]-order[b.r]);
+    const flowerCount=items.filter(x=>x.r==='focal'||x.r==='secondary').length||1;
+    let fi=0,gi=0,li=0;
+
+    function stem(group,dir,len){
+      const geo=new THREE.CylinderGeometry(0.008,0.011,len,6);geo.translate(0,len/2,0);
+      const m=new THREE.Mesh(geo,stemMat);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir);group.add(m);
+      return dir.clone().multiplyScalar(len);
+    }
+    function head(group,pos,role,color){
+      const col=new THREE.Color(color);
+      if(role==='focal'){
+        for(let p=0;p<9;p++){const a=p*golden,r=0.05+p*0.02;
+          const m=new THREE.Mesh(new THREE.SphereGeometry(0.13-p*0.007,14,12),new THREE.MeshLambertMaterial({color:col.clone().offsetHSL(0,0,-p*0.012)}));
+          m.scale.set(1,0.55,1);m.position.set(pos.x+Math.cos(a)*r*0.6,pos.y+0.03-p*0.006,pos.z+Math.sin(a)*r*0.6);group.add(m);}
+      }else if(role==='secondary'){
+        for(let p=0;p<6;p++){const a=p/6*Math.PI*2;
+          const m=new THREE.Mesh(new THREE.SphereGeometry(0.085,12,10),new THREE.MeshLambertMaterial({color:col}));
+          m.scale.set(1,0.5,0.7);m.position.set(pos.x+Math.cos(a)*0.06,pos.y,pos.z+Math.sin(a)*0.06);m.rotation.y=-a;group.add(m);}
+      }else if(role==='filler'){
+        for(let p=0;p<22;p++){const a=p*golden,r=Math.sqrt(p)*0.045;
+          const m=new THREE.Mesh(new THREE.SphereGeometry(0.02,6,5),new THREE.MeshLambertMaterial({color:col}));
+          m.position.set(pos.x+Math.cos(a)*r,pos.y+(Math.random()-0.5)*0.05,pos.z+Math.sin(a)*r);group.add(m);}
+      }else{
+        for(let p=0;p<7;p++){const t=0.35+p*0.1;
+          const m=new THREE.Mesh(new THREE.SphereGeometry(0.075,10,8),new THREE.MeshLambertMaterial({color:col}));
+          m.scale.set(1,0.2,0.75);m.position.set(pos.x*t,pos.y*t,pos.z*t);m.rotation.set(Math.random(),p*1.3,0.4);group.add(m);}
+      }
+    }
+    for(const it of items){
+      let dir,len;
+      if(it.r==='greenery'){const a=gi++*golden+0.4;dir=new THREE.Vector3(Math.cos(a)*0.45,1,Math.sin(a)*0.45).normalize();len=it.l/50*0.95;}
+      else if(it.r==='filler'){const a=li++*golden+1.1;dir=new THREE.Vector3(Math.cos(a)*0.35,1,Math.sin(a)*0.35).normalize();len=it.l/50*0.9;}
+      else{const t=fi/flowerCount,a=fi*golden;fi++;const spread=0.05+Math.sqrt(t)*0.26;dir=new THREE.Vector3(Math.cos(a)*spread,1,Math.sin(a)*spread).normalize();len=0.95+(it.r==='focal'?0.06:0)-spread*0.15;}
+      const top=stem(groups[it.r],dir,len);
+      head(groups[it.r],top,it.r,it.c);
+    }
+    const ribbon=new THREE.Mesh(new THREE.TorusGeometry(0.06,0.015,8,24),new THREE.MeshLambertMaterial({color:0xd9c3a0}));
+    ribbon.rotation.x=Math.PI/2;ribbon.position.y=0.28;scene.add(ribbon);
+
+    function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(h,1);camera.updateProjectionMatrix();}
+    new ResizeObserver(resize).observe(stage);resize();
+    (function loop(){controls.update();renderer.render(scene,camera);requestAnimationFrame(loop);})();
+
+    for(const b of document.querySelectorAll('.views button')){
+      b.addEventListener('click',()=>{
+        document.querySelectorAll('.views button').forEach(x=>x.setAttribute('aria-pressed','false'));
+        b.setAttribute('aria-pressed','true');
+        if(b.dataset.view==='top'){Object.values(groups).forEach(g=>g.visible=true);camera.position.set(0,3.6,0.01);controls.autoRotate=false;return;}
+        camera.position.set(0,1.1,3.4);
+        const layer=b.dataset.layer;
+        const show={all:['greenery','focal','secondary','filler'],greenery:['greenery'],focal:['greenery','focal'],secondary:['greenery','focal','secondary','filler']}[layer];
+        for(const [k,g] of Object.entries(groups))g.visible=show.includes(k);
+      });
+    }
+  }
+}
+</script>
+</body>
+</html>
