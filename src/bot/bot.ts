@@ -109,7 +109,7 @@ export function createBot(token: string, deps: AppDeps): { bot: Bot; events: Syn
         // Явно названный ноль или сумма ниже минимальной цены — честный отказ, а не «нет остатков»
         if (wish.budgetMaxKop < rules.pricing.minPrice) {
           return ctx.reply(
-            `Понял: ${esc(wishSummary(wish))}.\nС таким бюджетом букет не собрать: минимальная цена букета — ${formatRub(rules.pricing.minPrice)}. Назовите сумму побольше.`,
+            `Понял: ${esc(wishSummary(wish))}.\nС таким бюджетом букет не собрать: минимальная цена букета — ${formatRub(rules.pricing.minPrice)}. Назовите бюджет от ${formatRub(rules.pricing.minPrice)} — соберу из остатков.`,
             HTML,
           );
         }

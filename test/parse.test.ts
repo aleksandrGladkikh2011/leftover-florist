@@ -234,6 +234,16 @@ describe('срок с точностью до 15 минут', () => {
     expect(parsed.wish.deadline).toBe('2026-12-06T05:30:00.000Z');
   });
 
+  it('«полвосьмого» — это 7:30, «без пятнадцати восемь» — 7:45', async () => {
+    const half = parser({ ...BUDGET_3000, deadline_day: 'tomorrow', deadline_hour: 'hour7', deadline_quarter: 'q30' });
+    const halfParsed = await half.parser.parse('завтра к полвосьмого, до 3 000 ₽', realView, rules, now);
+    expect(halfParsed.wish.deadline).toBe('2026-12-06T04:30:00.000Z');
+
+    const quarter = parser({ ...BUDGET_3000, deadline_day: 'tomorrow', deadline_hour: 'hour7', deadline_quarter: 'q45' });
+    const quarterParsed = await quarter.parser.parse('завтра без пятнадцати восемь, до 3 000 ₽', realView, rules, now);
+    expect(quarterParsed.wish.deadline).toBe('2026-12-06T04:45:00.000Z');
+  });
+
   it('час без минут ставится на :00', async () => {
     const { parser: p } = parser({ ...BUDGET_3000, deadline_day: 'tomorrow', deadline_hour: 'hour8' });
     const parsed = await p.parse('завтра к восьми, до 3 000 ₽', realView, rules, now);

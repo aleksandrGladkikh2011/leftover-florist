@@ -165,6 +165,7 @@ describe('бот: карточка уходит фотографией', () => {
     expect(refusal).toBeDefined();
     expect(refusal).toContain('0 ₽');
     expect(refusal).toContain(`минимальная цена букета — ${formatRub(150000)}`);
+    expect(refusal).toContain(`Назовите бюджет от ${formatRub(150000)}`);
   });
 
   it('недоступная модель: честное сообщение об ошибке без эвристики', async () => {
