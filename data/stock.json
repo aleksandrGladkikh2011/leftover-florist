@@ -1,0 +1,389 @@
+{
+  "species": [
+    {
+      "id": "rose_spray",
+      "name": "Роза кустовая",
+      "role": "focal",
+      "vaseLifeDays": 9
+    },
+    {
+      "id": "rose",
+      "name": "Роза",
+      "role": "focal",
+      "vaseLifeDays": 8
+    },
+    {
+      "id": "ranunculus",
+      "name": "Ранункулюс",
+      "role": "focal",
+      "vaseLifeDays": 7
+    },
+    {
+      "id": "tulip",
+      "name": "Тюльпан",
+      "role": "focal",
+      "vaseLifeDays": 5
+    },
+    {
+      "id": "peony",
+      "name": "Пион",
+      "role": "focal",
+      "vaseLifeDays": 6,
+      "fragrant": true
+    },
+    {
+      "id": "gerbera",
+      "name": "Гербера",
+      "role": "focal",
+      "vaseLifeDays": 8
+    },
+    {
+      "id": "narcissus",
+      "name": "Нарцисс",
+      "role": "focal",
+      "vaseLifeDays": 5,
+      "fragrant": true,
+      "monoOnly": true
+    },
+    {
+      "id": "eustoma",
+      "name": "Эустома",
+      "role": "secondary",
+      "vaseLifeDays": 12
+    },
+    {
+      "id": "matthiola",
+      "name": "Маттиола",
+      "role": "secondary",
+      "vaseLifeDays": 6,
+      "fragrant": true
+    },
+    {
+      "id": "carnation_spray",
+      "name": "Гвоздика кустовая",
+      "role": "secondary",
+      "vaseLifeDays": 14
+    },
+    {
+      "id": "alstroemeria",
+      "name": "Альстромерия",
+      "role": "secondary",
+      "vaseLifeDays": 12
+    },
+    {
+      "id": "chrysanthemum_spray",
+      "name": "Хризантема кустовая",
+      "role": "secondary",
+      "vaseLifeDays": 14
+    },
+    {
+      "id": "gypsophila",
+      "name": "Гипсофила",
+      "role": "filler",
+      "vaseLifeDays": 10
+    },
+    {
+      "id": "waxflower",
+      "name": "Хамелациум",
+      "role": "filler",
+      "vaseLifeDays": 12,
+      "fragrant": true
+    },
+    {
+      "id": "eucalyptus",
+      "name": "Эвкалипт цинерея",
+      "role": "greenery",
+      "vaseLifeDays": 14,
+      "fragrant": true
+    },
+    {
+      "id": "pistacia",
+      "name": "Фисташка",
+      "role": "greenery",
+      "vaseLifeDays": 12
+    },
+    {
+      "id": "ruscus",
+      "name": "Рускус",
+      "role": "greenery",
+      "vaseLifeDays": 14
+    }
+  ],
+  "lots": [
+    {
+      "id": "L01",
+      "speciesId": "rose_spray",
+      "color": "пудровый",
+      "colorFamily": "пудровый",
+      "hex": "#E8B4B0",
+      "lengthCm": 50,
+      "ageDays": 3,
+      "qty": 14,
+      "costKop": 9000
+    },
+    {
+      "id": "L02",
+      "speciesId": "rose_spray",
+      "color": "белый",
+      "colorFamily": "белый",
+      "hex": "#F6F2EA",
+      "lengthCm": 50,
+      "ageDays": 4,
+      "qty": 7,
+      "costKop": 9000
+    },
+    {
+      "id": "L03",
+      "speciesId": "rose",
+      "color": "красный",
+      "colorFamily": "красный",
+      "hex": "#B3122E",
+      "lengthCm": 60,
+      "ageDays": 2,
+      "qty": 9,
+      "costKop": 12000
+    },
+    {
+      "id": "L04",
+      "speciesId": "rose",
+      "color": "кремовый",
+      "colorFamily": "кремовый",
+      "hex": "#F3E3C3",
+      "lengthCm": 60,
+      "ageDays": 5,
+      "qty": 5,
+      "costKop": 12000
+    },
+    {
+      "id": "L05",
+      "speciesId": "ranunculus",
+      "color": "персиковый",
+      "colorFamily": "персиковый",
+      "hex": "#F4B183",
+      "lengthCm": 40,
+      "ageDays": 2,
+      "qty": 7,
+      "costKop": 15000
+    },
+    {
+      "id": "L06",
+      "speciesId": "tulip",
+      "color": "жёлтый",
+      "colorFamily": "жёлтый",
+      "hex": "#F2C94C",
+      "lengthCm": 40,
+      "ageDays": 3,
+      "qty": 21,
+      "costKop": 5500
+    },
+    {
+      "id": "L07",
+      "speciesId": "peony",
+      "color": "розовый",
+      "colorFamily": "розовый",
+      "hex": "#E89AB0",
+      "lengthCm": 50,
+      "ageDays": 2,
+      "qty": 5,
+      "costKop": 25000
+    },
+    {
+      "id": "L08",
+      "speciesId": "gerbera",
+      "color": "оранжевый",
+      "colorFamily": "оранжевый",
+      "hex": "#F08A3C",
+      "lengthCm": 50,
+      "ageDays": 3,
+      "qty": 6,
+      "costKop": 8000
+    },
+    {
+      "id": "L09",
+      "speciesId": "eustoma",
+      "color": "белый",
+      "colorFamily": "белый",
+      "hex": "#F7F5EE",
+      "lengthCm": 60,
+      "ageDays": 2,
+      "qty": 2,
+      "costKop": 11000
+    },
+    {
+      "id": "L10",
+      "speciesId": "eustoma",
+      "color": "сиреневый",
+      "colorFamily": "сиреневый",
+      "hex": "#B9A2D6",
+      "lengthCm": 60,
+      "ageDays": 3,
+      "qty": 6,
+      "costKop": 11000
+    },
+    {
+      "id": "L11",
+      "speciesId": "matthiola",
+      "color": "белый",
+      "colorFamily": "белый",
+      "hex": "#F3F1EA",
+      "lengthCm": 50,
+      "ageDays": 1,
+      "qty": 9,
+      "costKop": 12000
+    },
+    {
+      "id": "L12",
+      "speciesId": "matthiola",
+      "color": "сиреневый",
+      "colorFamily": "сиреневый",
+      "hex": "#C6A9D8",
+      "lengthCm": 50,
+      "ageDays": 2,
+      "qty": 5,
+      "costKop": 12000
+    },
+    {
+      "id": "L13",
+      "speciesId": "carnation_spray",
+      "color": "белый",
+      "colorFamily": "белый",
+      "hex": "#FAFAF5",
+      "lengthCm": 60,
+      "ageDays": 4,
+      "qty": 11,
+      "costKop": 6000
+    },
+    {
+      "id": "L14",
+      "speciesId": "carnation_spray",
+      "color": "пудровый",
+      "colorFamily": "пудровый",
+      "hex": "#EBC2C0",
+      "lengthCm": 60,
+      "ageDays": 3,
+      "qty": 8,
+      "costKop": 6000
+    },
+    {
+      "id": "L15",
+      "speciesId": "alstroemeria",
+      "color": "персиковый",
+      "colorFamily": "персиковый",
+      "hex": "#F6C29E",
+      "lengthCm": 60,
+      "ageDays": 5,
+      "qty": 10,
+      "costKop": 7000
+    },
+    {
+      "id": "L16",
+      "speciesId": "chrysanthemum_spray",
+      "color": "белый",
+      "colorFamily": "белый",
+      "hex": "#F5F3E6",
+      "lengthCm": 60,
+      "ageDays": 6,
+      "qty": 12,
+      "costKop": 6500
+    },
+    {
+      "id": "L17",
+      "speciesId": "chrysanthemum_spray",
+      "color": "жёлтый",
+      "colorFamily": "жёлтый",
+      "hex": "#EBD25A",
+      "lengthCm": 60,
+      "ageDays": 4,
+      "qty": 8,
+      "costKop": 6500
+    },
+    {
+      "id": "L18",
+      "speciesId": "gypsophila",
+      "color": "белый",
+      "colorFamily": "белый",
+      "hex": "#FFFFFF",
+      "lengthCm": 70,
+      "ageDays": 5,
+      "qty": 6,
+      "costKop": 6000
+    },
+    {
+      "id": "L19",
+      "speciesId": "waxflower",
+      "color": "розовый",
+      "colorFamily": "розовый",
+      "hex": "#E7B9C9",
+      "lengthCm": 50,
+      "ageDays": 4,
+      "qty": 7,
+      "costKop": 7500
+    },
+    {
+      "id": "L20",
+      "speciesId": "eucalyptus",
+      "color": "серо-зелёный",
+      "colorFamily": "серо-зелёный",
+      "hex": "#8FA89B",
+      "lengthCm": 60,
+      "ageDays": 6,
+      "qty": 15,
+      "costKop": 7000
+    },
+    {
+      "id": "L21",
+      "speciesId": "pistacia",
+      "color": "зелёный",
+      "colorFamily": "зелёный",
+      "hex": "#6E8B4E",
+      "lengthCm": 60,
+      "ageDays": 4,
+      "qty": 10,
+      "costKop": 5000
+    },
+    {
+      "id": "L22",
+      "speciesId": "ruscus",
+      "color": "зелёный",
+      "colorFamily": "зелёный",
+      "hex": "#4F7A3A",
+      "lengthCm": 60,
+      "ageDays": 3,
+      "qty": 12,
+      "costKop": 4500
+    },
+    {
+      "id": "L23",
+      "speciesId": "narcissus",
+      "color": "жёлтый",
+      "colorFamily": "жёлтый",
+      "hex": "#F5D547",
+      "lengthCm": 35,
+      "ageDays": 1,
+      "qty": 25,
+      "costKop": 4500
+    },
+    {
+      "id": "L24",
+      "speciesId": "rose_spray",
+      "color": "персиковый",
+      "colorFamily": "персиковый",
+      "hex": "#F5B99A",
+      "lengthCm": 50,
+      "ageDays": 2,
+      "qty": 9,
+      "costKop": 9000
+    },
+    {
+      "id": "L25",
+      "speciesId": "gerbera",
+      "color": "розовый",
+      "colorFamily": "розовый",
+      "hex": "#EE8FA8",
+      "lengthCm": 50,
+      "ageDays": 4,
+      "qty": 5,
+      "costKop": 8000
+    }
+  ]
+}
