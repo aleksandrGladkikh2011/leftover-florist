@@ -1,0 +1,42 @@
+# Зависимости и сборка
+node_modules/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Секреты: токены бота и MCP, ключи ЮKassa и LLM
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+secrets/
+
+# Ключ сервисного аккаунта Google
+google-service-account*.json
+*-sa.json
+credentials*.json
+
+# Локальные данные
+*.sqlite
+*.sqlite3
+*.db
+uploads/
+tmp/
+
+# Логи
+logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# ОС и редакторы
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Локальные настройки Claude Code
+.claude/settings.local.json
