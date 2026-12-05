@@ -151,6 +151,15 @@ export function createBot(token: string, deps: AppDeps): { bot: Bot; events: Syn
     );
   });
 
+  bot.command('id', async (ctx) => {
+    console.log(`[id] user ${ctx.from?.id} (${ctx.from?.username ?? ctx.from?.first_name}) chat ${ctx.chat.id} (${ctx.chat.type})`);
+    await ctx.reply(
+      ctx.chat.type === 'private'
+        ? `Ваш Telegram id: ${ctx.from?.id}\nЕго вписывают в ADMIN_TG_IDS, чтобы стать владельцем.`
+        : `Id этого чата: ${ctx.chat.id}\nЕго вписывают в FLORIST_CHAT_ID, чтобы чат стал чатом флористов.`,
+    );
+  });
+
   bot.command('help', (ctx) => ctx.reply('Напишите пожелание обычным текстом: повод, настроение, бюджет, срок, без чего. Я предложу три букета из сегодняшних остатков.'));
 
   bot.command('stock', async (ctx) => {
