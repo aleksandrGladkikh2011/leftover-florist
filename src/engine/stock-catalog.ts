@@ -12,11 +12,15 @@ import { visualsFor, type SpeciesVisuals } from './visuals.js';
 
 export type EngineRole = 'focal' | 'secondary' | 'foliage';
 
-/** Роли проекта в роли прототипа: заполнитель цветёт, значит идёт во второстепенные. */
+/**
+ * Роли проекта в роли подборщика. Правила флориста считают цветками только акцент и
+ * второстепенные, поэтому заполнитель (гипсофила, хамелациум) идёт в лёгкую третью роль:
+ * в букете он занимает место зелени, а не цветка.
+ */
 export const PROJECT_TO_ENGINE_ROLE: Record<Role, EngineRole> = {
   focal: 'focal',
   secondary: 'secondary',
-  filler: 'secondary',
+  filler: 'foliage',
   greenery: 'foliage',
 };
 

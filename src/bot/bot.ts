@@ -1,10 +1,11 @@
-import { Bot, InlineKeyboard, type Context } from 'grammy';
+import { Bot, InlineKeyboard, InputFile, type Context } from 'grammy';
 import type { DB } from '../db/db.js';
 import type { PricedProposal, Rules } from '../domain/types.js';
 import { formatRub } from '../domain/types.js';
-import { compose, findSubstitutes } from '../composer/composer.js';
-import type { Llm } from '../composer/llm.js';
-import { parseWish } from '../composer/wish.js';
+import { findSubstitutes } from '../composer/composer.js';
+import { composeFromStock } from '../engine/compose.js';
+import { renderBouquetPng, type RenderOptions } from '../engine/render.js';
+import { WishParseError, type WishParser } from '../parse/wish-parser.js';
 import { adjustLot, getLots, getSpecies, reservedMap, stockView } from '../db/stock.js';
 import { Guard, GuardError } from '../guard/guard.js';
 import { McpToolError } from '../mcp/yookassa.js';
@@ -32,7 +33,8 @@ export interface AppDeps {
   db: DB;
   rules: Rules;
   guard: Guard;
-  llm?: Llm;
+  /** Разбор пожелания моделью принятия решений; в тестах — тестовый двойник. */
+  wishParser: WishParser;
   roles: RoleConfig;
   previewBaseUrl: string;
 }
@@ -45,22 +47,38 @@ const EXAMPLES = [
 ];
 
 export function createBot(token: string, deps: AppDeps): { bot: Bot; events: SyncEvents } {
-  const { db, rules, guard, llm, roles } = deps;
+  const { db, rules, guard, wishParser, roles } = deps;
   const bot = new Bot(token);
   const pendingImports = new Map<number, ImportPlan>();
   const busy = new Set<number>();
 
   const actor = (ctx: Context) => `tg:${ctx.from?.id ?? '?'}`;
 
-  async function sendProposals(ctx: Context, wishId: number, proposals: PricedProposal[]) {
+  // Карточка уходит фотографией: PNG рисует сервер ровно по строкам предложения
+  async function sendProposals(ctx: Context, wishId: number, proposals: PricedProposal[], scene: RenderOptions) {
     const view = stockView(db);
+    let sent = 0;
     for (const [i, p] of proposals.entries()) {
       const pid = saveProposal(db, wishId, p);
+      let png: Buffer;
+      try {
+        png = renderBouquetPng(p.lines, view, rules, scene).png;
+      } catch (e) {
+        // Без картинки карточку не показываем: обещали фото именно этого состава
+        console.error(`[render] proposal ${pid}:`, (e as Error).message);
+        continue;
+      }
       const kb = new InlineKeyboard()
         .text(`Беру — ${formatRub(p.price.totalKop)}`, `take:${pid}`)
         .url('Посмотреть в 3D', previewUrl(deps.previewBaseUrl, p, view));
-      await ctx.reply(card(p, view, i + 1), { ...HTML, reply_markup: kb });
+      await ctx.replyWithPhoto(new InputFile(png, `bouquet-${pid}.png`), {
+        caption: card(p, view, i + 1),
+        ...HTML,
+        reply_markup: kb,
+      });
+      sent += 1;
     }
+    return sent;
   }
 
   async function handleWish(ctx: Context, text: string) {
@@ -69,16 +87,35 @@ export function createBot(token: string, deps: AppDeps): { bot: Bot; events: Syn
     busy.add(chatId);
     try {
       await ctx.replyWithChatAction('typing');
-      const wish = await parseWish(text, rules, llm);
+      const view = stockView(db);
+      let parsed;
+      try {
+        parsed = await wishParser.parse(text, view, rules, view.now);
+      } catch (e) {
+        // Модель не ответила или ответила не по схеме: честно говорим об этом, эвристики нет
+        const reason = e instanceof WishParseError ? `${e.code}: ${e.message}` : (e as Error).message;
+        console.error(`[parse] ${reason}`);
+        return ctx.reply(
+          'Сейчас не могу разобрать запрос: модель принятия решений недоступна или ответила не по схеме. ' +
+            'Попробуйте ещё раз через минуту — или напишите в мастерскую, мы соберём вручную.',
+        );
+      }
+      const { wish, query } = parsed;
       const wait = await ctx.reply(`Понял: ${esc(wishSummary(wish))}.\nСобираю из того, что есть сейчас…`, HTML);
-      const res = await compose(wish, stockView(db), rules, llm);
+      const res = composeFromStock(wish, query, view, rules);
       const wishId = saveWish(db, chatId, ctx.from!.id, wish);
       await ctx.api.deleteMessage(chatId, wait.message_id).catch(() => undefined);
       if (!res.proposals.length) {
-        return ctx.reply('Из сегодняшних остатков под это пожелание букет не собрать. Попробуйте поднять бюджет или выбрать другую палитру.');
+        return ctx.reply(
+          `Понял: ${esc(wishSummary(wish))}.\nИз сегодняшних остатков под это пожелание букет не собрать. Попробуйте поднять бюджет или выбрать другую палитру.`,
+          HTML,
+        );
       }
       await ctx.reply(`${esc(wishSummary(wish))}\nВот что можно собрать из сегодняшних остатков:`, HTML);
-      await sendProposals(ctx, wishId, res.proposals);
+      const sent = await sendProposals(ctx, wishId, res.proposals, { size: wish.size, density: query.density, shape: query.shape });
+      if (!sent) {
+        return ctx.reply('Состав нашёлся, но картинку сейчас не построить — мастерская пришлёт эскиз вручную. Напишите пожелание ещё раз через минуту.');
+      }
     } finally {
       busy.delete(chatId);
     }

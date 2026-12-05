@@ -4,10 +4,10 @@ import { loadRules, loadStockSeed } from '../src/data/load.js';
 import { MockYooKassaMcp } from '../src/mcp/yookassa.js';
 import { Guard, GuardError } from '../src/guard/guard.js';
 import { compose } from '../src/composer/composer.js';
-import { parseWishHeuristic } from '../src/composer/wish.js';
 import { adjustLot, getLot, stockView } from '../src/db/stock.js';
 import { getOrder, reserveAndCreateOrder, saveProposal, saveWish, type OrderRow } from '../src/orders/orders.js';
 import { PaymentSync } from '../src/orders/sync.js';
+import type { Wish } from '../src/domain/types.js';
 
 function setup() {
   const db = openDb(':memory:');
@@ -26,8 +26,20 @@ function setup() {
   return { db, rules, mcp, guard, sync, paid };
 }
 
+// Пожелание задано явно: разбор фразы идёт через модель принятия решений,
+// а этот тест проверяет путь резерва и оплаты, а не разбор.
+const WISH: Wish = {
+  text: 'Учительнице к 8:30 завтра, нежное, до 3 000 ₽',
+  occasion: 'учителю',
+  palette: 'нежная',
+  size: 'S',
+  budgetMaxKop: 300000,
+  deadline: new Date(Date.now() + 12 * 3600_000).toISOString(),
+  exclude: [],
+};
+
 async function firstOrder(s: ReturnType<typeof setup>) {
-  const wish = parseWishHeuristic('Учительнице к 8:30 завтра, нежное, до 3 000 ₽');
+  const wish = WISH;
   const res = await compose(wish, stockView(s.db), s.rules);
   const p = res.proposals[0];
   const wishId = saveWish(s.db, 1, 1, wish);

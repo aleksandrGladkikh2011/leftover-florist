@@ -51,26 +51,39 @@ export function composeFromStock(wish: Wish, query: EngineQuery, view: StockView
     return { proposals: [], candidates: 0, rejected: [] };
   }
 
-  const candidates = solveBouquets(
-    entries,
-    {
-      budgetMax: solverBudget,
-      minPrice: 0,
-      sizeTier: wish.size,
-      density: query.density,
-      colorScheme: query.colorScheme,
-      mood: (query.mood || 'any') as 'any',
-      shape: query.shape,
-      includeColors: query.includeColors,
-      excludeColors: query.excludeColors,
-      excludedSpeciesIds: query.excludedSpeciesIds.flatMap((speciesId) =>
-        entries.filter((e) => e.speciesId === speciesId).map((e) => e.id),
-      ),
-      requiredSpeciesGroups: query.requiredSpeciesGroups,
-      pinnedSpeciesIds: query.pinnedSpeciesIds ?? [],
-    },
-    MAX_CANDIDATES,
-  ) as { items: { speciesId: string; species: CatalogEntry; count: number }[]; title: string; explanation: string }[];
+  const solvedQuery = {
+    budgetMax: solverBudget,
+    minPrice: 0,
+    sizeTier: wish.size,
+    density: query.density,
+    colorScheme: query.colorScheme,
+    mood: (query.mood || 'any') as 'any',
+    shape: query.shape,
+    includeColors: query.includeColors,
+    excludeColors: query.excludeColors,
+    excludedSpeciesIds: query.excludedSpeciesIds.flatMap((speciesId) =>
+      entries.filter((e) => e.speciesId === speciesId).map((e) => e.id),
+    ),
+    requiredSpeciesGroups: query.requiredSpeciesGroups,
+    pinnedSpeciesIds: query.pinnedSpeciesIds ?? [],
+  };
+  // Заполнитель (гипсофила, хамелациум) — необязательная добавка к зелени: в первом
+  // проходе его нет, во втором он есть. Так подборщик не занимает им всю лёгкую роль.
+  const gardenOnly = entries.filter((e) => view.species.get(e.speciesId)?.role !== 'filler');
+  const variants = gardenOnly.length === entries.length ? [entries] : [gardenOnly, entries];
+  const candidates: { items: { speciesId: string; species: CatalogEntry; count: number }[]; title: string; explanation: string }[] = [];
+  const seenSignatures = new Set<string>();
+  for (const catalog of variants) {
+    for (const candidate of solveBouquets(catalog, solvedQuery, MAX_CANDIDATES) as typeof candidates) {
+      const signature = candidate.items
+        .map((item) => `${item.speciesId}x${item.count}`)
+        .sort()
+        .join(',');
+      if (seenSignatures.has(signature)) continue;
+      seenSignatures.add(signature);
+      candidates.push(candidate);
+    }
+  }
 
   const proposals: PricedProposal[] = [];
   const rejected: RejectedCandidate[] = [];
@@ -93,6 +106,12 @@ export function composeFromStock(wish: Wish, query: EngineQuery, view: StockView
       continue;
     }
     if (proposals.some((p) => sameLines(p, result.priced!))) continue;
+    // Одинаковые названия у разных составов путают: добавляем цвет акцента
+    if (proposals.some((p) => p.name === result.priced!.name)) {
+      const focalLot = result.priced.lines.find((l) => l.role === 'focal');
+      const color = focalLot ? view.lots.get(focalLot.lotId)?.color : undefined;
+      if (color) result.priced.name = `${result.priced.name} · ${color}`;
+    }
     proposals.push(result.priced);
     if (proposals.length === MAX_PROPOSALS) break;
   }
