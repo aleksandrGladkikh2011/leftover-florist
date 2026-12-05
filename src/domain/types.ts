@@ -87,7 +87,8 @@ export type OrderStatus =
   | 'photo_sent'
   | 'ready'
   | 'expired'
-  | 'canceled';
+  | 'canceled'
+  | 'refund_wait';
 
 export interface Stock {
   species: Species[];

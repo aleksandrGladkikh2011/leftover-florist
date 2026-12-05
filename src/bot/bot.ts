@@ -1,0 +1,417 @@
+import { Bot, InlineKeyboard, type Context } from 'grammy';
+import type { DB } from '../db/db.js';
+import type { PricedProposal, Rules } from '../domain/types.js';
+import { formatRub } from '../domain/types.js';
+import { compose, findSubstitutes } from '../composer/composer.js';
+import type { Llm } from '../composer/llm.js';
+import { parseWish } from '../composer/wish.js';
+import { adjustLot, getLots, getSpecies, reservedMap, stockView } from '../db/stock.js';
+import { Guard, GuardError } from '../guard/guard.js';
+import { McpToolError } from '../mcp/yookassa.js';
+import {
+  getOrder,
+  getProposal,
+  getWish,
+  listOrders,
+  reserveAndCreateOrder,
+  saveProposal,
+  saveWish,
+  setOrderStatus,
+  setProposalStatus,
+  type OrderRow,
+} from '../orders/orders.js';
+import type { SyncEvents } from '../orders/sync.js';
+import { sendReceiptStub } from '../receipts/receipts.js';
+import { isOwner, roleOf, type RoleConfig } from '../auth/roles.js';
+import { ageDays } from '../pricing/stock-view.js';
+import { card, esc, floristTask, lineText, wishSummary } from './format.js';
+import { previewUrl } from './preview.js';
+import { importCsv, type ImportPlan } from './import.js';
+
+export interface AppDeps {
+  db: DB;
+  rules: Rules;
+  guard: Guard;
+  llm?: Llm;
+  roles: RoleConfig;
+  previewBaseUrl: string;
+}
+
+const HTML = { parse_mode: 'HTML' as const, link_preview_options: { is_disabled: true } };
+const EXAMPLES = [
+  'Учительнице к 8:30 завтра, что-то нежное, до 3 000 ₽, без лилий',
+  'Маме на день рождения, ярко, до 4 500 ₽',
+  'На свидание сегодня вечером, романтично, до 3 500 ₽',
+];
+
+export function createBot(token: string, deps: AppDeps): { bot: Bot; events: SyncEvents } {
+  const { db, rules, guard, llm, roles } = deps;
+  const bot = new Bot(token);
+  const pendingImports = new Map<number, ImportPlan>();
+  const busy = new Set<number>();
+
+  const actor = (ctx: Context) => `tg:${ctx.from?.id ?? '?'}`;
+
+  async function sendProposals(ctx: Context, wishId: number, proposals: PricedProposal[]) {
+    const view = stockView(db);
+    for (const [i, p] of proposals.entries()) {
+      const pid = saveProposal(db, wishId, p);
+      const kb = new InlineKeyboard()
+        .text(`Беру — ${formatRub(p.price.totalKop)}`, `take:${pid}`)
+        .url('Посмотреть в 3D', previewUrl(deps.previewBaseUrl, p, view));
+      await ctx.reply(card(p, view, i + 1), { ...HTML, reply_markup: kb });
+    }
+  }
+
+  async function handleWish(ctx: Context, text: string) {
+    const chatId = ctx.chat!.id;
+    if (busy.has(chatId)) return ctx.reply('Ещё собираю прошлый запрос, секунду.');
+    busy.add(chatId);
+    try {
+      await ctx.replyWithChatAction('typing');
+      const wish = await parseWish(text, rules, llm);
+      const wait = await ctx.reply(`Понял: ${esc(wishSummary(wish))}.\nСобираю из того, что есть сейчас…`, HTML);
+      const res = await compose(wish, stockView(db), rules, llm);
+      const wishId = saveWish(db, chatId, ctx.from!.id, wish);
+      await ctx.api.deleteMessage(chatId, wait.message_id).catch(() => undefined);
+      if (!res.proposals.length) {
+        return ctx.reply('Из сегодняшних остатков под это пожелание букет не собрать. Попробуйте поднять бюджет или выбрать другую палитру.');
+      }
+      await ctx.reply(`${esc(wishSummary(wish))}\nВот что можно собрать из сегодняшних остатков:`, HTML);
+      await sendProposals(ctx, wishId, res.proposals);
+    } finally {
+      busy.delete(chatId);
+    }
+  }
+
+  async function startPayment(ctx: Context, order: OrderRow) {
+    try {
+      const pay = await guard.createPaymentForOrder(order.id, actor(ctx));
+      const kb = new InlineKeyboard().url(`Оплатить ${formatRub(order.price_kop)}`, pay.url);
+      if (guard.mode === 'mock') kb.row().text('Оплатить (тестовая имитация)', `mockpay:${order.id}`);
+      const until = new Date(order.reserve_until).toLocaleTimeString('ru-RU', { timeZone: 'Europe/Moscow', hour: '2-digit', minute: '2-digit' });
+      await ctx.reply(
+        `Заказ <b>${order.code}</b> на ${formatRub(order.price_kop)}.\nДержу цветы до ${until}. После оплаты флорист начнёт собирать и пришлёт фото.`,
+        { ...HTML, reply_markup: kb },
+      );
+    } catch (e) {
+      const msg = e instanceof GuardError || e instanceof McpToolError ? e.message : 'не удалось создать платёж';
+      await ctx.reply(`Платёж не создан: ${esc(msg)}. Цветы пока держу, попробуйте ещё раз.`, {
+        ...HTML,
+        reply_markup: new InlineKeyboard().text('Попробовать ещё раз', `pay:${order.id}`),
+      });
+    }
+  }
+
+  async function take(ctx: Context, proposalId: number) {
+    const found = getProposal(db, proposalId);
+    if (!found) return ctx.reply('Этот вариант уже не найти, соберу заново — напишите пожелание.');
+    const res = reserveAndCreateOrder(db, rules, {
+      chatId: ctx.chat!.id,
+      userId: ctx.from!.id,
+      userName: ctx.from?.username ?? ctx.from?.first_name,
+      proposalId,
+      proposal: found.proposal,
+    });
+    if (res.ok) return startPayment(ctx, res.order);
+
+    setProposalStatus(db, proposalId, 'stale');
+    const wish = getWish(db, found.wishId)!;
+    const view = stockView(db);
+    const short = res.shortages[0];
+    const subs = findSubstitutes(found.proposal, short.lotId, wish, view, rules);
+    const lost = lineText(short.lotId, short.need, view);
+    if (!subs.options.length) {
+      return ctx.reply(`${esc(lost)}: стеблей уже нет, и замены той же роли в рамках бюджета не нашлось. Напишите пожелание ещё раз — соберу из того, что осталось.`, HTML);
+    }
+    const kb = new InlineKeyboard();
+    for (const o of subs.options) {
+      const pid = saveProposal(db, found.wishId, o.proposal, proposalId);
+      setProposalStatus(db, pid, 'offered');
+      kb.text(`Согласен — ${formatRub(o.proposal.price.totalKop)}`, `take:${pid}`).row();
+    }
+    kb.text('Собрать заново', `again:${found.wishId}`);
+    const lines = subs.options.map((o, i) => `${i + 1}. ${esc(o.note)}`).join('\n');
+    const rej = subs.rejected.length ? `\n<i>Не подошло: ${esc(subs.rejected[0])}</i>` : '';
+    await ctx.reply(
+      `Пока вы выбирали, ${esc(lost.toLowerCase())} купили в магазине (свободно ${short.free}).\nМогу заменить на цветок той же роли:\n${lines}${rej}\n\nСогласны?`,
+      { ...HTML, reply_markup: kb },
+    );
+  }
+
+  bot.command('start', async (ctx) => {
+    const role = roleOf(ctx, roles);
+    if (role === 'florist') return ctx.reply('Я буду присылать сюда задания по оплаченным заказам. Команды: /stock — остатки, /sold L09 2 — продано на кассе.');
+    const kb = new InlineKeyboard();
+    EXAMPLES.forEach((e, i) => kb.text(e.length > 40 ? e.slice(0, 38) + '…' : e, `ex:${i}`).row());
+    const ownerHint = isOwner(ctx, roles) ? '\n\nВы владелец: /stock, /orders, /log, /rules, а файл CSV с остатками можно просто прислать.' : '';
+    await ctx.reply(
+      `Здравствуйте! Я соберу букет из того, что есть в мастерской прямо сейчас.\nНапишите, для кого, какое настроение, бюджет и к какому времени. Например:${ownerHint}`,
+      { reply_markup: kb },
+    );
+  });
+
+  bot.command('help', (ctx) => ctx.reply('Напишите пожелание обычным текстом: повод, настроение, бюджет, срок, без чего. Я предложу три букета из сегодняшних остатков.'));
+
+  bot.command('stock', async (ctx) => {
+    const role = roleOf(ctx, roles);
+    if (role === 'buyer') return ctx.reply('Эта команда для мастерской.');
+    const view = stockView(db);
+    const reserved = reservedMap(db);
+    const species = new Map(getSpecies(db).map((s) => [s.id, s]));
+    const rows = getLots(db)
+      .filter((l) => l.qty > 0)
+      .map((l) => `<code>${l.id}</code> ${esc(species.get(l.speciesId)?.name ?? '')} ${esc(l.color)}: ${l.qty} шт${reserved.get(l.id) ? `, в резерве ${reserved.get(l.id)}` : ''} · ${ageDays(l, view.now)} дн.`);
+    const kb = new InlineKeyboard();
+    if (role === 'florist') {
+      getLots(db)
+        .filter((l) => l.qty > 0)
+        .forEach((l, i) => {
+          kb.text(`${l.id} −1`, `sold:${l.id}`);
+          if (i % 4 === 3) kb.row();
+        });
+    }
+    await ctx.reply(`Остатки:\n${rows.join('\n')}${role === 'florist' ? '\n\nПродали на кассе — нажмите партию.' : ''}`, {
+      ...HTML,
+      reply_markup: role === 'florist' ? kb : undefined,
+    });
+  });
+
+  bot.command('sold', async (ctx) => {
+    if (roleOf(ctx, roles) === 'buyer') return ctx.reply('Эта команда для мастерской.');
+    const [lotId, qtyRaw] = (ctx.match ?? '').trim().split(/\s+/);
+    const qty = Number(qtyRaw ?? 1);
+    if (!lotId || !Number.isInteger(qty) || qty < 1) return ctx.reply('Формат: /sold L09 2');
+    try {
+      const left = adjustLot(db, lotId.toUpperCase(), -qty, 'продано на кассе', actor(ctx));
+      await ctx.reply(`${lotId.toUpperCase()}: списал ${qty}, осталось ${left}.`);
+    } catch (e) {
+      await ctx.reply((e as Error).message);
+    }
+  });
+
+  bot.command('orders', async (ctx) => {
+    if (!isOwner(ctx, roles)) return ctx.reply('Эта команда для владельца.');
+    const since = new Date(Date.now() - 24 * 3600_000).toISOString();
+    const rows = listOrders(db, since).map((o) => `${o.code} · ${formatRub(o.price_kop)} · ${o.status} · ${esc(o.user_name ?? String(o.user_id))}`);
+    await ctx.reply(rows.length ? `Заказы за сутки:\n${rows.join('\n')}` : 'За сутки заказов нет.', HTML);
+  });
+
+  bot.command('log', async (ctx) => {
+    if (!isOwner(ctx, roles)) return ctx.reply('Эта команда для владельца.');
+    const rows = db.prepare('SELECT * FROM mcp_log ORDER BY id DESC LIMIT 12').all() as {
+      at: string;
+      tool: string;
+      args: string;
+      ok: number;
+      result: string;
+      ms: number;
+      actor: string;
+    }[];
+    const text = rows
+      .reverse()
+      .map((r) => {
+        const t = new Date(r.at).toLocaleTimeString('ru-RU', { timeZone: 'Europe/Moscow' });
+        return `${r.ok ? '✅' : '⛔'} ${t} <b>${esc(r.tool)}</b> · ${esc(r.actor)} · ${r.ms} мс\n<code>${esc(r.args.slice(0, 140))}</code>\n→ ${esc(r.result.slice(0, 160))}`;
+      })
+      .join('\n\n');
+    await ctx.reply(text || 'Журнал пуст.', HTML);
+  });
+
+  bot.command('rules', async (ctx) => {
+    if (!isOwner(ctx, roles)) return ctx.reply('Эта команда для владельца.');
+    await ctx.reply(
+      [
+        `Наценка ×${rules.pricing.markup}, округление до ${formatRub(rules.pricing.roundTo)}, минимум ${formatRub(rules.pricing.minPrice)}.`,
+        `Размеры: ${Object.entries(rules.sizes).map(([k, v]) => `${k} ${v.flowers[0]}–${v.flowers[1]} цв., работа ${formatRub(v.labor)}, упаковка ${formatRub(v.wrap)}`).join('; ')}.`,
+        `Нечётное число цветков до ${rules.oddCount.until}. Резерв ${rules.reserveMinutes} мин.`,
+        `Палитры: ${Object.keys(rules.palettes).join(', ')}.`,
+        'Правила лежат в data/rules.json.',
+      ].join('\n'),
+    );
+  });
+
+  bot.on('message:document', async (ctx) => {
+    if (!isOwner(ctx, roles)) return;
+    const file = await ctx.getFile();
+    const url = `https://api.telegram.org/file/bot${token}/${file.file_path}`;
+    const csv = await (await fetch(url)).text();
+    const plan = importCsv(csv, getLots(db), getSpecies(db));
+    if (!plan.changes.length) return ctx.reply(`Изменений нет.${plan.errors.length ? '\n' + plan.errors.join('\n') : ''}`);
+    pendingImports.set(ctx.from!.id, plan);
+    const lines = plan.changes.slice(0, 30).map((c) => `${c.lotId} ${esc(c.label)}: ${c.from} → ${c.to}`);
+    await ctx.reply(`Было → стало:\n${lines.join('\n')}${plan.errors.length ? `\n\nНе разобрал: ${esc(plan.errors.slice(0, 5).join('; '))}` : ''}`, {
+      ...HTML,
+      reply_markup: new InlineKeyboard().text('✓ Применить', 'import:ok').text('Отмена', 'import:no'),
+    });
+  });
+
+  bot.on('message:photo', async (ctx) => {
+    if (roleOf(ctx, roles) !== 'florist') return;
+    const replyTo = ctx.message.reply_to_message?.message_id;
+    if (!replyTo) return ctx.reply('Ответьте фото прямо на сообщение с заданием, чтобы я понял, какой это заказ.');
+    const task = db.prepare('SELECT * FROM florist_tasks WHERE chat_id = ? AND message_id = ?').get(ctx.chat.id, replyTo) as
+      | { order_id: number }
+      | undefined;
+    if (!task) return;
+    const fileId = ctx.message.photo.at(-1)!.file_id;
+    db.prepare("UPDATE florist_tasks SET photo_file_id = ?, status = 'photo_sent' WHERE order_id = ?").run(fileId, task.order_id);
+    setOrderStatus(db, task.order_id, 'photo_sent');
+    const order = getOrder(db, task.order_id)!;
+    await ctx.api.sendPhoto(order.chat_id, fileId, {
+      caption: `Ваш букет по заказу ${order.code} готов. Нравится?`,
+      reply_markup: new InlineKeyboard().text('Нравится', `like:${order.id}`).text('Поправить', `fix:${order.id}`),
+    });
+    await ctx.reply(`Фото отправил покупателю (${order.code}).`);
+  });
+
+  bot.on('message:text', async (ctx) => {
+    if (ctx.chat.type !== 'private') return;
+    if (ctx.message.text.startsWith('/')) return;
+    await handleWish(ctx, ctx.message.text);
+  });
+
+  bot.on('callback_query:data', async (ctx) => {
+    const [kind, arg] = ctx.callbackQuery.data.split(':');
+    await ctx.answerCallbackQuery().catch(() => undefined);
+    const id = Number(arg);
+    switch (kind) {
+      case 'ex':
+        return handleWish(ctx, EXAMPLES[id] ?? EXAMPLES[0]);
+      case 'take':
+        return take(ctx, id);
+      case 'pay': {
+        const o = getOrder(db, id);
+        return o && o.user_id === ctx.from.id ? startPayment(ctx, o) : undefined;
+      }
+      case 'again': {
+        const w = getWish(db, id);
+        return w ? handleWish(ctx, w.text) : undefined;
+      }
+      case 'mockpay': {
+        const o = getOrder(db, id);
+        if (o?.payment_id && guard.mode === 'mock' && o.user_id === ctx.from.id) {
+          guard.mockPay(o.payment_id);
+          return ctx.reply('Имитация оплаты отправлена, проверяю статус…');
+        }
+        return;
+      }
+      case 'took': {
+        if (roleOf(ctx, roles) !== 'florist') return;
+        const who = ctx.from.username ? `@${ctx.from.username}` : ctx.from.first_name;
+        db.prepare("UPDATE florist_tasks SET status = 'taken', taken_by = ? WHERE order_id = ?").run(who, id);
+        setOrderStatus(db, id, 'assembling');
+        await ctx.editMessageReplyMarkup({ reply_markup: new InlineKeyboard().text(`Собирает ${who}`, 'noop:0') }).catch(() => undefined);
+        const o = getOrder(db, id)!;
+        return ctx.api.sendMessage(o.chat_id, `Флорист начал собирать заказ ${o.code}.`);
+      }
+      case 'sold': {
+        if (roleOf(ctx, roles) !== 'florist') return;
+        const left = adjustLot(db, arg, -1, 'продано на кассе', actor(ctx));
+        return ctx.reply(`${arg}: продано 1, осталось ${left}.`);
+      }
+      case 'like': {
+        const o = getOrder(db, id);
+        if (!o || o.user_id !== ctx.from.id) return;
+        setOrderStatus(db, id, 'ready');
+        await ctx.editMessageReplyMarkup({ reply_markup: undefined }).catch(() => undefined);
+        await ctx.reply('Спасибо! Букет ждёт вас.');
+        if (roles.floristChatId) await ctx.api.sendMessage(roles.floristChatId, `Покупателю нравится букет ${o.code} ✓`);
+        return;
+      }
+      case 'fix': {
+        const o = getOrder(db, id);
+        if (!o || o.user_id !== ctx.from.id) return;
+        setOrderStatus(db, id, 'assembling');
+        await ctx.reply('Передал флористу, он поправит и пришлёт новое фото.');
+        if (roles.floristChatId) await ctx.api.sendMessage(roles.floristChatId, `Покупатель просит поправить букет ${o.code}. Пришлите новое фото ответом на задание.`);
+        return;
+      }
+      case 'import': {
+        if (!isOwner(ctx, roles)) return;
+        const plan = pendingImports.get(ctx.from.id);
+        pendingImports.delete(ctx.from.id);
+        await ctx.editMessageReplyMarkup({ reply_markup: undefined }).catch(() => undefined);
+        if (arg !== 'ok' || !plan) return ctx.reply('Импорт отменён.');
+        plan.apply(db, actor(ctx));
+        return ctx.reply(`Остатки обновлены: ${plan.changes.length} партий.`);
+      }
+      default:
+        return;
+    }
+  });
+
+  bot.catch((err) => console.error('[bot]', err.error));
+
+  const events: SyncEvents = {
+    async paid(order) {
+      const found = getProposal(db, order.proposal_id)!;
+      const view = stockView(db);
+      sendReceiptStub(db, order.code, found.proposal, order.price_kop);
+      await bot.api.sendMessage(order.chat_id, `Оплачено ✓ Заказ ${order.code}. Флорист уже получил задание и пришлёт фото букета.`);
+      if (roles.floristChatId) {
+        const msg = await bot.api.sendMessage(roles.floristChatId, floristTask(order.code, found.proposal, getWish(db, found.wishId), view), {
+          ...HTML,
+          reply_markup: new InlineKeyboard().text('Взял', `took:${order.id}`),
+        });
+        db.prepare("INSERT OR IGNORE INTO florist_tasks (order_id, chat_id, message_id, status, created_at) VALUES (?, ?, ?, 'new', ?)").run(
+          order.id,
+          roles.floristChatId,
+          msg.message_id,
+          new Date().toISOString(),
+        );
+      }
+      for (const admin of roles.adminIds) {
+        await bot.api.sendMessage(admin, `💐 Оплачен заказ ${order.code}: ${found.proposal.name}, ${formatRub(order.price_kop)}.`).catch(() => undefined);
+      }
+    },
+    async expired(order) {
+      await bot.api.sendMessage(order.chat_id, `Резерв по заказу ${order.code} истёк, цветы вернулись в продажу.`, {
+        reply_markup: new InlineKeyboard().text('Собрать заново', `again:${getProposal(db, order.proposal_id)!.wishId}`),
+      });
+    },
+    async canceled(order) {
+      await bot.api.sendMessage(order.chat_id, `Платёж по заказу ${order.code} отменён. Цветы вернулись в продажу.`);
+    },
+    async lateNoStock(order) {
+      await bot.api.sendMessage(order.chat_id, `Оплата по заказу ${order.code} пришла после истечения резерва, а стеблей уже нет. Мастерская вернёт деньги или предложит замену.`);
+      for (const admin of roles.adminIds) {
+        await bot.api.sendMessage(admin, `⚠️ Поздняя оплата ${order.code} на ${formatRub(order.price_kop)}, стеблей нет. Нужен возврат: платёж ${order.payment_id}.`).catch(() => undefined);
+      }
+    },
+  };
+
+  return { bot, events };
+}
+
+export async function setCommands(bot: Bot, roles: RoleConfig) {
+  await bot.api.setMyCommands([
+    { command: 'start', description: 'Собрать букет' },
+    { command: 'help', description: 'Как это работает' },
+  ]);
+  for (const id of roles.adminIds) {
+    await bot.api
+      .setMyCommands(
+        [
+          { command: 'start', description: 'Собрать букет' },
+          { command: 'stock', description: 'Остатки' },
+          { command: 'orders', description: 'Заказы за сутки' },
+          { command: 'log', description: 'Журнал вызовов MCP' },
+          { command: 'rules', description: 'Правила флориста' },
+        ],
+        { scope: { type: 'chat', chat_id: id } },
+      )
+      .catch(() => undefined);
+  }
+  if (roles.floristChatId) {
+    await bot.api
+      .setMyCommands(
+        [
+          { command: 'stock', description: 'Остатки и «продано»' },
+          { command: 'sold', description: 'Продано на кассе: /sold L09 2' },
+        ],
+        { scope: { type: 'chat', chat_id: roles.floristChatId } },
+      )
+      .catch(() => undefined);
+  }
+}

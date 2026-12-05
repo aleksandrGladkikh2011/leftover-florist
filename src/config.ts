@@ -1,0 +1,40 @@
+import 'dotenv/config';
+import { z } from 'zod';
+
+const list = (v: string | undefined) =>
+  (v ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map(Number)
+    .filter((n) => Number.isFinite(n));
+
+const schema = z.object({
+  TELEGRAM_BOT_TOKEN: z.string().default(''),
+  YOOKASSA_MCP_URL: z.string().url().default('https://mcp.yookassa.ru'),
+  YOOKASSA_MCP_TOKEN: z.string().default(''),
+  MCP_MODE: z.enum(['live', 'mock']).optional(),
+  ANTHROPIC_API_KEY: z.string().default(''),
+  ANTHROPIC_MODEL: z.string().default('claude-sonnet-5-5'),
+  ADMIN_TG_IDS: z.string().default(''),
+  FLORIST_CHAT_ID: z.string().default(''),
+  PREVIEW_BASE_URL: z.string().default('https://aleksandrgladkikh2011.github.io/leftover-florist/preview/'),
+  DB_PATH: z.string().default('./florist.db'),
+  PAYMENT_POLL_MS: z.coerce.number().default(7000),
+});
+
+const env = schema.parse(process.env);
+
+export const config = {
+  botToken: env.TELEGRAM_BOT_TOKEN,
+  mcpUrl: env.YOOKASSA_MCP_URL,
+  mcpToken: env.YOOKASSA_MCP_TOKEN,
+  mcpMode: env.MCP_MODE ?? (env.YOOKASSA_MCP_TOKEN ? 'live' : 'mock'),
+  anthropicKey: env.ANTHROPIC_API_KEY,
+  anthropicModel: env.ANTHROPIC_MODEL,
+  adminIds: list(env.ADMIN_TG_IDS),
+  floristChatId: env.FLORIST_CHAT_ID ? Number(env.FLORIST_CHAT_ID) : undefined,
+  previewBaseUrl: env.PREVIEW_BASE_URL,
+  dbPath: env.DB_PATH,
+  paymentPollMs: env.PAYMENT_POLL_MS,
+} as const;
