@@ -17,9 +17,21 @@ export interface ValidationResult {
   priced?: PricedProposal;
 }
 
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * Совпадение целым словом, без основ: «без роз» запрещает розы, но не розовый цвет
+ * у гвоздики и герберы. Запрет приходит из разбора пожелания готовым названием вида
+ * или цвета, поэтому угадывать окончания не нужно.
+ */
 function excluded(wish: Wish, ...words: string[]): string | undefined {
   const hay = words.join(' ').toLowerCase();
-  return wish.exclude.find((x) => x && hay.includes(x.toLowerCase().replace(/и$|ы$|а$/, '')));
+  return wish.exclude.find((x) => {
+    const term = x.trim().toLowerCase();
+    if (!term) return false;
+    const re = new RegExp(`(^|[^\\p{L}\\p{N}])${escapeRe(term)}(?=$|[^\\p{L}\\p{N}])`, 'u');
+    return re.test(hay);
+  });
 }
 
 export function validateProposal(p: Proposal, wish: Wish, view: StockView, rules: Rules): ValidationResult {

@@ -72,8 +72,11 @@ function readExtraction(response: { model?: string; answers?: Record<string, unk
   if (!answer) return { model, invalidReason: 'в ответе нет поля budget_rub' };
   if (answer.type !== 'number') return { model, invalidReason: `тип ответа ${String(answer.type)}` };
   const pNull = typeof answer.p_null === 'number' ? answer.p_null : 0;
+  // value: null — модель нашла место суммы, но не смогла назвать число («тыщу», «косаря»):
+  // это не ноль, а отсутствие числа
+  if (answer.value === null || answer.value === undefined) return { model, invalidReason: 'модель не назвала число' };
   const value = Number(answer.value);
-  if (!Number.isFinite(value) || value <= 0) return { model, invalidReason: 'значение не число больше нуля' };
+  if (!Number.isFinite(value) || value < 0) return { model, invalidReason: 'значение не неотрицательное число' };
   if (pNull >= 0.5) return { model, invalidReason: `вероятность отсутствия суммы ${pNull}` };
   return { model, valueRub: value };
 }
@@ -116,14 +119,26 @@ export class ModelWishParser implements WishParser {
       throw new WishParseError(`Сбой разбора: ${(e as Error).message}`, 'model-unavailable', e);
     }
 
+    // Бюджет согласуется в обе стороны: названный вид ограничения и извлечённая сумма
+    // должны подтверждать друг друга. Молча заменять сумму бюджетом по умолчанию нельзя.
     let budget: ResolvedBudget;
     try {
       const kind = pickBudgetKind(answers);
-      budget = resolveBudget(kind, extracted.valueRub, extracted.model);
+      if (kind === 'none') {
+        if (extracted.valueRub !== undefined) {
+          throw new InvalidParseResponse(
+            `Сумма ${extracted.valueRub} ₽ извлечена, но модель не назвала вид ограничения`,
+            'budget',
+          );
+        }
+        budget = { kind: 'none', budgetMaxKop: 0, extractionModel: extracted.model };
+      } else {
+        budget = resolveBudget(kind, extracted.valueRub, extracted.model);
+      }
     } catch (e) {
       if (e instanceof InvalidParseResponse) {
         throw new WishParseError(
-          `Модель увидела названный бюджет, но точную сумму получить не удалось (${extracted.invalidReason ?? 'нет числа'})`,
+          `Не удалось согласовать бюджет (${extracted.invalidReason ?? e.message})`,
           'budget-extraction',
           e,
         );

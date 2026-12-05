@@ -11,8 +11,6 @@ import { z } from 'zod';
 import type { Rules, Size, Wish } from '../domain/types.js';
 import type { EngineQuery } from '../engine/compose.js';
 
-/** Порог уверенности выбора: ниже — считаем, что вариант не назван. */
-const MIN_CONFIDENCE = 0.5;
 /** Порог вероятности для «да/нет»: ниже — считаем, что признак не назван. */
 const NOUL_THRESHOLD = 0.8;
 
@@ -196,12 +194,13 @@ function choice(answers: Record<string, unknown>, name: string, allowed: string[
   if (raw === undefined) throw new InvalidParseResponse(`Модель не ответила на вопрос ${name}`, name);
   const parsed = ChoiceAnswerSchema.safeParse(raw);
   if (!parsed.success) throw new InvalidParseResponse(`Ответ на вопрос ${name} не выбор варианта`, name);
-  // «none» — вариант «не указано»: он есть в каждом вопросе о признаке
+  // «none» — объявленный вариант «не указано»: он есть в каждом вопросе о признаке.
+  // Низкая confidence не превращает названный вариант в «не указано»: иначе молча
+  // терялись бы явные ограничения (бюджет, запреты), поэтому ответ берётся как есть.
   if (parsed.data.choice === 'none') return null;
   if (!allowed.includes(parsed.data.choice)) {
     throw new InvalidParseResponse(`Ответ на вопрос ${name} вне перечисленных вариантов: ${parsed.data.choice}`, name);
   }
-  if (parsed.data.confidence !== undefined && parsed.data.confidence < MIN_CONFIDENCE) return null;
   return parsed.data.choice;
 }
 
@@ -252,9 +251,8 @@ const round100 = (n: number) => Math.round(n / 100) * 100;
  * Если модель видит названный бюджет, а число не извлеклось, это ошибка разбора, а не повод
  * молча убрать ограничение.
  */
-export function resolveBudget(kind: BudgetKind, valueRub: number | undefined, extractionModel?: string): ResolvedBudget {
-  if (kind === 'none') return { kind, budgetMaxKop: 0 };
-  if (!valueRub || !Number.isFinite(valueRub) || valueRub <= 0) {
+export function resolveBudget(kind: Exclude<BudgetKind, 'none'>, valueRub: number | undefined, extractionModel?: string): ResolvedBudget {
+  if (valueRub === undefined || !Number.isFinite(valueRub) || valueRub < 0) {
     throw new InvalidParseResponse('Модель увидела названный бюджет, но точное число не извлечено', 'budget');
   }
   const kop = Math.round(valueRub) * 100;
