@@ -1,5 +1,5 @@
 /**
- * Клиент Decisions и Extractions API OpenRouter.
+ * Клиент Decisions API OpenRouter.
  * Модель принятия решений отвечает на типизированные вопросы, а не текстом,
  * поэтому здесь нет ни `chat/completions`, ни вытаскивания JSON из ответа.
  *
@@ -27,26 +27,9 @@ export interface DecisionsResponse {
   answers: Record<string, unknown>;
 }
 
-export interface ExtractionField {
-  type: 'number';
-  unit?: string;
-  instructions?: string;
-}
-
-export interface ExtractionsRequest {
-  state: string;
-  fields: Record<string, ExtractionField>;
-}
-
-export interface ExtractionsResponse {
-  model: string;
-  answers: Record<string, unknown>;
-}
-
 /** Интерфейс, от которого зависит разбор: в тестах его подменяет тестовый двойник. */
 export interface DecisionClient {
   ask(request: DecisionsRequest): Promise<DecisionsResponse>;
-  extract(request: ExtractionsRequest): Promise<ExtractionsResponse>;
 }
 
 export class DecisionApiError extends Error {
@@ -62,7 +45,6 @@ export class DecisionApiError extends Error {
 export interface OpenRouterOptions {
   apiKey: string;
   decisionModel: string;
-  extractionModel: string;
   baseUrl?: string;
   timeoutMs?: number;
 }
@@ -81,14 +63,6 @@ export class OpenRouterDecisions implements DecisionClient {
       model: this.options.decisionModel,
       state: request.state,
       questions: request.questions,
-    });
-  }
-
-  extract(request: ExtractionsRequest): Promise<ExtractionsResponse> {
-    return this.post<ExtractionsResponse>('/api/alpha/extractions', {
-      model: this.options.extractionModel,
-      state: request.state,
-      fields: request.fields,
     });
   }
 

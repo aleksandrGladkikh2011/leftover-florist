@@ -5,6 +5,10 @@
  * Модель выбирает варианты и отвечает «да/нет», но не пишет параметры сама:
  * любой её ответ либо назван в перечисленных вариантах, либо разбор считается неудачным.
  * Вопросы о видах и цветах строятся из фактического склада проекта.
+ *
+ * Бюджет задан каскадом из прототипа: широкий диапазон и уточнение шагом 500 ₽.
+ * Время задано часом (0–23) и четвертью часа (00, 15, 30, 45): крайний срок не
+ * округляется вверх, чтобы не стать позже названного.
  */
 
 import { z } from 'zod';
@@ -16,6 +20,33 @@ const NOUL_THRESHOLD = 0.8;
 
 export type BudgetKind = 'none' | 'max' | 'min' | 'about';
 
+/** Шаг уточняющего бюджетного вопроса, рубли: названную сумму уточняем до 500 ₽. */
+export const BUDGET_STEP_RUB = 500;
+/** Выше этой суммы — одна открытая корзина: точность 500 ₽ нужна до неё. */
+const OPEN_RANGE_LIMIT_RUB = 12_000;
+
+export interface BudgetRange {
+  key: string;
+  from: number;
+  to: number;
+  step: number;
+}
+
+/**
+ * Широкие диапазоны бюджета из прототипа, выровненные по шагу 500 ₽.
+ * Сумма называется числом рублей; время и количество стеблей деньгами не считаются.
+ */
+export const BUDGET_RANGES: BudgetRange[] = [
+  { key: 'b0', from: 0, to: 1500, step: BUDGET_STEP_RUB },
+  { key: 'b1500', from: 1500, to: 3000, step: BUDGET_STEP_RUB },
+  { key: 'b3000', from: 3000, to: 5000, step: BUDGET_STEP_RUB },
+  { key: 'b5000', from: 5000, to: 8000, step: BUDGET_STEP_RUB },
+  { key: 'b8000', from: 8000, to: OPEN_RANGE_LIMIT_RUB, step: BUDGET_STEP_RUB },
+];
+
+/** Открытая корзина для сумм от 12 000 ₽: уточнять их шагом 500 ₽ незачем. */
+export const OPEN_BUDGET_RANGE_KEY = 'b12000';
+
 export interface ParseContext {
   /** виды склада: одна группа — один вид, lotIds — его партии */
   species: { key: string; label: string; speciesId: string; lotIds: string[] }[];
@@ -25,16 +56,48 @@ export interface ParseContext {
   palettes: string[];
 }
 
+const rub = (n: number) => `${n.toLocaleString('ru-RU')} ₽`;
+const rangeText = (from: number, to: number) =>
+  to === Infinity ? `от ${rub(from)} и больше` : `от ${rub(from)} до ${rub(to - 1)}`;
+const sumText = (from: number, to: number) => `В тексте названо число рублей ${rangeText(from, to)}`;
+const SUM_INSTRUCTIONS =
+  'Какое число рублей названо в тексте? Сумма может быть написана цифрами, словами, разговорно или сокращённо; ' +
+  'слова «до», «от», «около», «не дороже» само число не меняют. Часы, минуты и количество стеблей — не сумма денег.';
+
+/** Уточняющие корзины внутри широкого диапазона: [from, to), шаг 500 ₽. */
+export function fineBuckets(range: BudgetRange): { from: number; to: number }[] {
+  const buckets: { from: number; to: number }[] = [];
+  for (let from = range.from; from < range.to; from += range.step) buckets.push({ from, to: from + range.step });
+  return buckets;
+}
+
+const HOUR_KEYS = Array.from({ length: 24 }, (_, h) => `hour${h}`);
+export const QUARTER_KEYS = ['q00', 'q15', 'q30', 'q45'] as const;
+const QUARTER_MINUTES: Record<string, number> = { q00: 0, q15: 15, q30: 30, q45: 45 };
+
+const hourLabel = (h: number) =>
+  h === 0 ? 'полночь, 0 часов' : h === 12 ? 'полдень, 12 часов' : `${h} час${h % 10 === 1 && h !== 11 ? '' : 'ов'}`;
+
 export const DECISION_QUESTIONS = (ctx: ParseContext) => {
   const questions: Record<string, import('./decisions.js').DecisionQuestion> = {
     budget_kind: {
       type: 'choice',
-      instructions: 'Как в тексте названа цена букета в рублях',
+      instructions: 'Как в тексте названа цена букета в рублях. Часы, минуты и количество стеблей — не цена.',
       criteria: {
-        none: 'Цена или бюджет не упоминаются',
+        none: 'Цена, бюджет или сумма в рублях не упоминаются',
         max: 'Верхняя граница: до, не дороже, не больше, максимум, в пределах',
         min: 'Нижняя граница: от, не дешевле, не меньше, минимум',
         about: 'Примерная цена: около, примерно, в районе, или просто сумма без «до» и «от»',
+      },
+    },
+    budget_range: {
+      type: 'choice',
+      instructions: SUM_INSTRUCTIONS,
+      criteria: {
+        none: 'Сумма в рублях за букет не названа; часы, минуты и количество стеблей — не сумма',
+        zero: 'Названа сумма ноль рублей',
+        ...Object.fromEntries(BUDGET_RANGES.map((r) => [r.key, sumText(r.from, r.to)])),
+        [OPEN_BUDGET_RANGE_KEY]: sumText(OPEN_RANGE_LIMIT_RUB, Infinity),
       },
     },
     size: {
@@ -121,17 +184,37 @@ export const DECISION_QUESTIONS = (ctx: ParseContext) => {
         day_after: 'Послезавтра',
       },
     },
-    deadline_slot: {
+    deadline_hour: {
       type: 'choice',
-      instructions: 'К какому времени дня нужен букет',
+      instructions:
+        'Который час назван крайним сроком: выбери час от 0 до 23. Минуты на час не влияют. ' +
+        'Если названо только время суток: утро — 9, день или обед — 14, вечер — 19. Если время не названо — none. ' +
+        'Число рублей, количество стеблей и дату часом не считать.',
+      criteria: { none: 'Время не указано', ...Object.fromEntries(HOUR_KEYS.map((k, h) => [k, hourLabel(h)])) },
+    },
+    deadline_quarter: {
+      type: 'choice',
+      instructions:
+        'В какую четверть часа попадают названные минуты. Срок ставится на начало этой четверти, ' +
+        'поэтому он не позже названного времени. Если минуты не названы — none.',
       criteria: {
-        none: 'Время не указано',
-        morning: 'Утро, до 12 часов',
-        afternoon: 'День, с 12 до 17 часов',
-        evening: 'Вечер, после 17 часов',
+        none: 'Минуты не указаны',
+        q00: 'Минуты 00–14',
+        q15: 'Минуты 15–29',
+        q30: 'Минуты 30–44',
+        q45: 'Минуты 45–59',
       },
     },
   };
+  // Уточнение цены внутри каждого широкого диапазона идёт тем же запросом:
+  // отдельный второй вызов модели не нужен, вопросов у Jev может быть много.
+  for (const range of BUDGET_RANGES) {
+    questions[`budget_fine_${range.key}`] = {
+      type: 'choice',
+      instructions: SUM_INSTRUCTIONS,
+      criteria: Object.fromEntries(fineBuckets(range).map((b) => [`f${b.from}`, sumText(b.from, b.to)])),
+    };
+  }
   for (const group of ctx.species) {
     questions[`species_want_${group.key}`] = {
       type: 'noul',
@@ -155,11 +238,6 @@ export const DECISION_QUESTIONS = (ctx: ParseContext) => {
   return questions;
 };
 
-/** Вид бюджетного ограничения: число рублей спрашивает Extractions, вид — Decisions. */
-export function pickBudgetKind(answers: Record<string, unknown>): BudgetKind {
-  return (choice(answers, 'budget_kind', ['max', 'min', 'about']) as BudgetKind | null) ?? 'none';
-}
-
 export const CHOICE_KEY = z.string().min(1);
 const ChoiceAnswerSchema = z.object({ type: z.literal('choice'), choice: CHOICE_KEY, confidence: z.number().optional() });
 const NoulAnswerSchema = z.object({ type: z.literal('noul'), noul: z.number().min(0).max(1) });
@@ -177,9 +255,12 @@ export class InvalidParseResponse extends Error {
 export interface ResolvedBudget {
   kind: BudgetKind;
   budgetMaxKop: number;
-  /** Названное в тексте число рублей, если его вернула модель извлечения */
-  valueRub?: number;
-  extractionModel?: string;
+  /** Нижний край выбранной корзины в рублях, если сумма названа модели */
+  fromRub?: number;
+  /** Верхний край корзины; Infinity — открытый верх */
+  toRub?: number;
+  /** Явно названный ноль: отдельный ответ, а не отсутствие бюджета */
+  zero?: boolean;
 }
 
 export interface MappedParameters {
@@ -219,6 +300,54 @@ function verdict(want: number, avoid: number): 'want' | 'avoid' | null {
   return null;
 }
 
+const round100 = (n: number) => Math.round(n / 100) * 100;
+
+/**
+ * Бюджет из типа ограничения и корзины [from, to). Нижний край не больше названной суммы,
+ * поэтому «до N» не превышает её, а круглые суммы (кратные шагу) попадают ровно.
+ * Формулы — из прототипа, не подбираются по фразе.
+ */
+export function budgetFromBucket(kind: Exclude<BudgetKind, 'none'>, from: number, to: number): ResolvedBudget {
+  if (kind === 'max') return { kind, budgetMaxKop: from * 100, fromRub: from, toRub: to };
+  if (kind === 'min') return { kind, budgetMaxKop: round100(from * 1.5) * 100, fromRub: from, toRub: to };
+  const top = to === Infinity ? from * 1.5 : to * 1.1;
+  return { kind, budgetMaxKop: round100(top) * 100, fromRub: from, toRub: to };
+}
+
+/**
+ * Бюджет целиком из ответов Decisions: вид ограничения, широкий диапазон и уточнение.
+ * Отсутствие суммы, явный ноль и ошибка разбора — разные исходы, молчаливой
+ * подстановки бюджета по умолчанию здесь нет.
+ */
+export function resolveBudgetFromAnswers(answers: Record<string, unknown>): ResolvedBudget {
+  const kind = choice(answers, 'budget_kind', ['max', 'min', 'about']) as Exclude<BudgetKind, 'none'> | null;
+  const rangeKeys = BUDGET_RANGES.map((r) => r.key);
+  const range = choice(answers, 'budget_range', ['zero', ...rangeKeys, OPEN_BUDGET_RANGE_KEY]);
+
+  if (range === null) {
+    if (kind !== null) {
+      throw new InvalidParseResponse('Тип бюджетного ограничения назван, а сумма в рублях — нет', 'budget_range');
+    }
+    return { kind: 'none', budgetMaxKop: 0 };
+  }
+  if (range === 'zero') return { kind: 'max', budgetMaxKop: 0, fromRub: 0, zero: true };
+  if (kind === null) {
+    throw new InvalidParseResponse('Сумма в рублях названа, а тип ограничения (до, от, около) — нет', 'budget_kind');
+  }
+  if (range === OPEN_BUDGET_RANGE_KEY) return budgetFromBucket(kind, OPEN_RANGE_LIMIT_RUB, Infinity);
+  const wide = BUDGET_RANGES.find((r) => r.key === range)!;
+  const buckets = fineBuckets(wide);
+  const fineKey = `budget_fine_${wide.key}`;
+  const fine = choice(answers, fineKey, buckets.map((b) => `f${b.from}`));
+  if (fine === null) {
+    throw new InvalidParseResponse('Широкий диапазон бюджета назван, а уточняющий — нет', fineKey);
+  }
+  const from = Number(fine.slice(1));
+  const bucket = buckets.find((b) => b.from === from);
+  if (!bucket) throw new InvalidParseResponse(`Уточнение ${fine} вне диапазона ${wide.key}`, fineKey);
+  return budgetFromBucket(kind, bucket.from, bucket.to);
+}
+
 const OCCASION_LABEL: Record<string, string> = {
   date: 'свидание',
   birthday: 'день рождения',
@@ -230,36 +359,23 @@ const OCCASION_LABEL: Record<string, string> = {
   march8: '8 марта',
 };
 
-const SLOT_HOUR = { morning: 9, afternoon: 14, evening: 19 } as const;
-
 const MSK_OFFSET_MS = 3 * 60 * 60 * 1000;
 
-/** Дата слота в московском времени: срок в правилах считается днями, а не минутами. */
-export function deadlineIso(day: string | null, slot: string | null, now: Date): string | undefined {
+/**
+ * Дата срока в московском времени. Явно названные час и четверть часа берутся
+ * из ответов модели как есть; если минуты не названы, срок ставится на начало
+ * названного часа — это не позже покупателя.
+ */
+export function deadlineIso(day: string | null, hour: string | null, quarter: string | null, now: Date): string | undefined {
   if (!day) return undefined;
   const offset = day === 'today' ? 0 : day === 'tomorrow' ? 1 : 2;
-  const hour = slot && slot in SLOT_HOUR ? SLOT_HOUR[slot as keyof typeof SLOT_HOUR] : 12;
+  const hours = hour ? Number(hour.slice(4)) : 12;
+  const minutes = quarter ? QUARTER_MINUTES[quarter] : 0;
+  if (!Number.isInteger(hours) || hours < 0 || hours > 23) throw new InvalidParseResponse(`Час ${hour} вне 0–23`, 'deadline_hour');
+  if (!Number.isInteger(minutes)) throw new InvalidParseResponse(`Четверть ${quarter} не из 00/15/30/45`, 'deadline_quarter');
   const msk = new Date(now.getTime() + MSK_OFFSET_MS);
-  const wall = Date.UTC(msk.getUTCFullYear(), msk.getUTCMonth(), msk.getUTCDate() + offset, hour, 0, 0);
+  const wall = Date.UTC(msk.getUTCFullYear(), msk.getUTCMonth(), msk.getUTCDate() + offset, hours, minutes, 0);
   return new Date(wall - MSK_OFFSET_MS).toISOString();
-}
-
-const round100 = (n: number) => Math.round(n / 100) * 100;
-
-/**
- * Бюджет из ответа модели: число рублей приходит из Extractions, вид ограничения — из Decisions.
- * Если модель видит названный бюджет, а число не извлеклось, это ошибка разбора, а не повод
- * молча убрать ограничение.
- */
-export function resolveBudget(kind: Exclude<BudgetKind, 'none'>, valueRub: number | undefined, extractionModel?: string): ResolvedBudget {
-  if (valueRub === undefined || !Number.isFinite(valueRub) || valueRub < 0) {
-    throw new InvalidParseResponse('Модель увидела названный бюджет, но точное число не извлечено', 'budget');
-  }
-  const kop = Math.round(valueRub) * 100;
-  // «до N» — потолок N; «около N» — запас 10%; «от N» — потолок с запасом 50%.
-  // Значения зашиты кодом, а не подобраны перебором: покупатель называет сумму, а не границу модели.
-  const budgetMaxKop = kind === 'max' ? kop : kind === 'about' ? round100(kop * 1.1) : round100(kop * 1.5);
-  return { kind, budgetMaxKop, valueRub: Math.round(valueRub), extractionModel };
 }
 
 export interface MapOptions {
@@ -315,9 +431,14 @@ export function mapParseAnswers(
   if (occasion) recognized.push(`повод: ${occasion}`);
 
   const day = choice(answers, 'deadline_day', ['today', 'tomorrow', 'day_after']);
-  const slot = choice(answers, 'deadline_slot', ['morning', 'afternoon', 'evening']);
-  const deadline = deadlineIso(day, slot, options.now);
-  if (deadline) recognized.push(`срок ${new Date(deadline).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`);
+  const hour = day ? choice(answers, 'deadline_hour', HOUR_KEYS) : null;
+  const quarter = day && hour ? choice(answers, 'deadline_quarter', [...QUARTER_KEYS]) : null;
+  const deadline = deadlineIso(day, hour, quarter, options.now);
+  if (deadline) {
+    recognized.push(
+      `срок ${new Date(deadline).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`,
+    );
+  }
 
   const includeColors: string[] = [];
   const excludeColors: string[] = [];
@@ -345,12 +466,22 @@ export function mapParseAnswers(
 
   const budget: ResolvedBudget =
     options.budget.kind === 'none'
-      ? { kind: 'none', budgetMaxKop: options.defaultBudgetKop, extractionModel: options.budget.extractionModel }
+      ? { kind: 'none', budgetMaxKop: options.defaultBudgetKop }
       : options.budget;
-  if (budget.kind === 'none') recognized.push(`бюджет по умолчанию до ${Math.round(budget.budgetMaxKop / 100)} ₽`);
-  else if (budget.valueRub) recognized.push(`бюджет ${budget.kind === 'max' ? 'до' : budget.kind === 'min' ? 'от' : 'около'} ${budget.valueRub} ₽`);
+  if (budget.zero) recognized.push('бюджет 0 ₽');
+  else if (budget.kind === 'none') recognized.push(`бюджет по умолчанию до ${Math.round(budget.budgetMaxKop / 100)} ₽`);
+  else if (budget.fromRub !== undefined) {
+    const maxRub = Math.round(budget.budgetMaxKop / 100);
+    recognized.push(
+      budget.kind === 'max'
+        ? `бюджет до ${maxRub} ₽`
+        : budget.kind === 'min'
+          ? `бюджет от ${budget.fromRub} ₽ (потолок ${maxRub} ₽)`
+          : `бюджет около ${budget.fromRub}–${maxRub} ₽`,
+    );
+  }
 
-  // Wish.exclude проверяет validateProposal подстрокой по названию вида и цвету
+  // Wish.exclude проверяет validateProposal целым словом по названию вида и цвету
   const exclude = [
     ...ctx.species.filter((g) => excludedSpeciesIds.includes(g.speciesId)).map((g) => g.label),
     ...excludeColors,

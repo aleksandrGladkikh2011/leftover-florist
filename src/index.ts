@@ -21,13 +21,12 @@ const decisions = config.openrouterKey
   ? new OpenRouterDecisions({
       apiKey: config.openrouterKey,
       decisionModel: config.decisionModel,
-      extractionModel: config.extractionModel,
       baseUrl: config.openrouterBaseUrl,
     })
   : undefined;
 const wishParser = decisions ? new ModelWishParser(decisions) : undefined;
 console.log(
-  `Разбор пожелания: ${decisions ? `${config.decisionModel} + ${config.extractionModel} через OpenRouter` : 'нет OPENROUTER_API_KEY'}`,
+  `Разбор пожелания: ${decisions ? `${config.decisionModel} через OpenRouter Decisions` : 'нет OPENROUTER_API_KEY'}`,
 );
 
 if (!config.botToken) {
