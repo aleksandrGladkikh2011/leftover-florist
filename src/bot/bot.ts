@@ -39,9 +39,9 @@ export interface AppDeps {
 
 const HTML = { parse_mode: 'HTML' as const, link_preview_options: { is_disabled: true } };
 const EXAMPLES = [
-  'Учительнице к 8:30 завтра, что-то нежное, до 3 000 ₽, без лилий',
-  'Маме на день рождения, ярко, до 4 500 ₽',
-  'На свидание сегодня вечером, романтично, до 3 500 ₽',
+  { label: '🎓 Учительнице · нежно · 3 000 ₽', text: 'Учительнице к 8:30 завтра, что-то нежное, до 3 000 ₽, без лилий' },
+  { label: '🎂 Маме · ярко · 4 500 ₽', text: 'Маме на день рождения, ярко, до 4 500 ₽' },
+  { label: '💌 Свидание · романтично · 3 500 ₽', text: 'На свидание сегодня вечером, романтично, до 3 500 ₽' },
 ];
 
 export function createBot(token: string, deps: AppDeps): { bot: Bot; events: SyncEvents } {
@@ -143,7 +143,7 @@ export function createBot(token: string, deps: AppDeps): { bot: Bot; events: Syn
     const role = roleOf(ctx, roles);
     if (role === 'florist') return ctx.reply('Я буду присылать сюда задания по оплаченным заказам. Команды: /stock — остатки, /sold L09 2 — продано на кассе.');
     const kb = new InlineKeyboard();
-    EXAMPLES.forEach((e, i) => kb.text(e.length > 40 ? e.slice(0, 38) + '…' : e, `ex:${i}`).row());
+    EXAMPLES.forEach((e, i) => kb.text(e.label, `ex:${i}`).row());
     const ownerHint = isOwner(ctx, roles) ? '\n\nВы владелец: /stock, /orders, /log, /rules, а файл CSV с остатками можно просто прислать.' : '';
     await ctx.reply(
       `Здравствуйте! Я соберу букет из того, что есть в мастерской прямо сейчас.\nНапишите, для кого, какое настроение, бюджет и к какому времени. Например:${ownerHint}`,
@@ -286,7 +286,7 @@ export function createBot(token: string, deps: AppDeps): { bot: Bot; events: Syn
     const id = Number(arg);
     switch (kind) {
       case 'ex':
-        return handleWish(ctx, EXAMPLES[id] ?? EXAMPLES[0]);
+        return handleWish(ctx, (EXAMPLES[id] ?? EXAMPLES[0]).text);
       case 'take':
         return take(ctx, id);
       case 'pay': {
