@@ -62,7 +62,7 @@ const rangeText = (from: number, to: number) =>
 const sumText = (from: number, to: number) => `В тексте названо число рублей ${rangeText(from, to)}`;
 /** Как люди пишут суммы: без знака рубля, сокращённо и жаргоном. Это подсказка модели, не словарь кода. */
 const MONEY_STYLE =
-  'Знака рубля в сообщении обычно нет; тысяча пишется сокращённо или жаргоном: «к», «т», «тр», «тыс», «тыща», «косарь», «штука»; ' +
+  'Знака рубля в сообщении обычно нет; тысяча пишется сокращённо или жаргоном: «к», «т», «тр», «тыс», «тыща», «косарь», «тонна», «штука»; ' +
   '«2к» — это 2000.';
 
 const SUM_INSTRUCTIONS =
@@ -322,8 +322,8 @@ const round100 = (n: number) => Math.round(n / 100) * 100;
 export function budgetFromBucket(kind: Exclude<BudgetKind, 'none'>, from: number, to: number): ResolvedBudget {
   if (kind === 'max') return { kind, budgetMaxKop: from * 100, fromRub: from, toRub: to };
   if (kind === 'min') return { kind, budgetMaxKop: round100(from * 1.5) * 100, fromRub: from, toRub: to };
-  const top = to === Infinity ? from * 1.5 : to * 1.1;
-  return { kind, budgetMaxKop: round100(top) * 100, fromRub: from, toRub: to };
+  // «Около N» — это N и допуск ±250 ₽: корзина шириной 500 ₽ целиком укладывается в него
+  return { kind, budgetMaxKop: (from + BUDGET_STEP_RUB / 2) * 100, fromRub: from, toRub: to };
 }
 
 /**
@@ -489,7 +489,7 @@ export function mapParseAnswers(
         ? `бюджет до ${maxRub} ₽`
         : budget.kind === 'min'
           ? `бюджет от ${budget.fromRub} ₽ (потолок ${maxRub} ₽)`
-          : `бюджет около ${budget.fromRub}–${maxRub} ₽`,
+          : `бюджет около ${budget.fromRub} ₽`,
     );
   }
 

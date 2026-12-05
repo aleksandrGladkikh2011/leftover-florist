@@ -140,7 +140,7 @@ describe('бюджет из корзин модели', () => {
     const parsed = await p.parse('красный за тыщу', realView, rules, now);
     expect(parsed.budget.kind).toBe('about');
     expect(parsed.budget.fromRub).toBe(1000);
-    expect(parsed.wish.budgetMaxKop).toBe(170000);
+    expect(parsed.wish.budgetMaxKop).toBe(125000);
     expect(parsed.query.includeColors).toContain('красный');
   });
 
@@ -191,14 +191,16 @@ describe('бюджет из корзин модели', () => {
       budget_range: { type: 'choice', choice: OPEN_BUDGET_RANGE_KEY },
     });
     expect(open.fromRub).toBe(12000);
-    expect(open.budgetMaxKop).toBe(1800000);
+    expect(open.budgetMaxKop).toBe(1225000);
   });
 
-  it('формулы каскада: потолок «до» — нижний край, «около» — верх корзины', () => {
+  it('около N — это N ± 250 ₽: тысяча даёт потолок 1 250 ₽', () => {
+    expect(budgetFromBucket('about', 1000, 1500).budgetMaxKop).toBe(125000);
+    expect(budgetFromBucket('about', 3000, 3500).budgetMaxKop).toBe(325000);
+    expect(budgetFromBucket('about', 8000, 8500).budgetMaxKop).toBe(825000);
+    // «до» и «от» не меняются: потолок «до» — нижний край корзины
     expect(budgetFromBucket('max', 1500, 2000).budgetMaxKop).toBe(150000);
     expect(budgetFromBucket('min', 1500, 2000).budgetMaxKop).toBe(230000);
-    expect(budgetFromBucket('about', 1500, 2000).budgetMaxKop).toBe(220000);
-    expect(budgetFromBucket('about', 8000, 8500).budgetMaxKop).toBe(940000);
   });
 
   it('невалидный ответ бюджета — явная ошибка', () => {

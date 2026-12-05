@@ -52,12 +52,17 @@ export function card(p: PricedProposal, view: StockView, index?: number): string
   ].join('\n');
 }
 
-export function wishSummary(w: Wish): string {
+export function wishSummary(w: Wish, budget?: { kind: string; fromRub?: number }): string {
+  // «Около» показываем названной суммой, «до»/«от» — потолком из правил
+  const budgetText =
+    budget?.kind === 'about' && budget.fromRub !== undefined
+      ? `около ${formatRub(budget.fromRub * 100)}`
+      : `до ${formatRub(w.budgetMaxKop)}`;
   const parts = [
     w.occasion && `повод: ${w.occasion}`,
     w.palette && `палитра: ${w.palette}`,
     `размер ${w.size}`,
-    `до ${formatRub(w.budgetMaxKop)}`,
+    budgetText,
     w.deadline && `к ${new Date(w.deadline).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`,
     w.exclude.length ? `без: ${w.exclude.join(', ')}` : '',
   ].filter(Boolean);

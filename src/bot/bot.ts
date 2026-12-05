@@ -101,7 +101,7 @@ export function createBot(token: string, deps: AppDeps): { bot: Bot; events: Syn
         );
       }
       const { wish, query } = parsed;
-      const wait = await ctx.reply(`Понял: ${esc(wishSummary(wish))}.\nСобираю из того, что есть сейчас…`, HTML);
+      const wait = await ctx.reply(`Понял: ${esc(wishSummary(wish, parsed.budget))}.\nСобираю из того, что есть сейчас…`, HTML);
       const res = composeFromStock(wish, query, view, rules);
       const wishId = saveWish(db, chatId, ctx.from!.id, wish);
       await ctx.api.deleteMessage(chatId, wait.message_id).catch(() => undefined);
@@ -109,16 +109,16 @@ export function createBot(token: string, deps: AppDeps): { bot: Bot; events: Syn
         // Явно названный ноль или сумма ниже минимальной цены — честный отказ, а не «нет остатков»
         if (wish.budgetMaxKop < rules.pricing.minPrice) {
           return ctx.reply(
-            `Понял: ${esc(wishSummary(wish))}.\nС таким бюджетом букет не собрать: минимальная цена букета — ${formatRub(rules.pricing.minPrice)}. Назовите бюджет от ${formatRub(rules.pricing.minPrice)} — соберу из остатков.`,
+            `Понял: ${esc(wishSummary(wish, parsed.budget))}.\nС таким бюджетом букет не собрать: минимальная цена букета — ${formatRub(rules.pricing.minPrice)}. Назовите бюджет от ${formatRub(rules.pricing.minPrice)} — соберу из остатков.`,
             HTML,
           );
         }
         return ctx.reply(
-          `Понял: ${esc(wishSummary(wish))}.\nИз сегодняшних остатков под это пожелание букет не собрать. Попробуйте поднять бюджет или выбрать другую палитру.`,
+          `Понял: ${esc(wishSummary(wish, parsed.budget))}.\nИз сегодняшних остатков под это пожелание букет не собрать. Попробуйте поднять бюджет или выбрать другую палитру.`,
           HTML,
         );
       }
-      await ctx.reply(`${esc(wishSummary(wish))}\nВот что можно собрать из сегодняшних остатков:`, HTML);
+      await ctx.reply(`${esc(wishSummary(wish, parsed.budget))}\nВот что можно собрать из сегодняшних остатков:`, HTML);
       const sent = await sendProposals(ctx, wishId, res.proposals, { size: wish.size, density: query.density, shape: query.shape });
       if (!sent) {
         return ctx.reply('Состав нашёлся, но картинку сейчас не построить — мастерская пришлёт эскиз вручную. Напишите пожелание ещё раз через минуту.');
