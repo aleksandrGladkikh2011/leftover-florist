@@ -72,11 +72,25 @@ export function composeFromStock(wish: Wish, query: EngineQuery, view: StockView
     requiredSpeciesGroups: query.requiredSpeciesGroups,
     pinnedSpeciesIds: query.pinnedSpeciesIds ?? [],
   };
-  const candidates = solveBouquets(entries, solvedQuery, Infinity) as {
-    items: { speciesId: string; species: CatalogEntry; count: number }[];
-    title: string;
-    explanation: string;
-  }[];
+  // Solver maps filler and greenery to one light role, but project validation separates their shares;
+  // an all-filler light role breaks the greenery minimum and filler maximum.
+  // Filler-free candidates come first; filler is offered only if fewer than three filler-free
+  // candidates pass the existing rules.
+  const gardenOnly = entries.filter((e) => view.species.get(e.speciesId)?.role !== 'filler');
+  const variants = gardenOnly.length === entries.length ? [entries] : [gardenOnly, entries];
+  const candidates: { items: { speciesId: string; species: CatalogEntry; count: number }[]; title: string; explanation: string }[] = [];
+  const seenSignatures = new Set<string>();
+  for (const candidateCatalog of variants) {
+    for (const candidate of solveBouquets(candidateCatalog, solvedQuery, Infinity) as typeof candidates) {
+      const signature = candidate.items
+        .map((item) => `${item.speciesId}x${item.count}`)
+        .sort()
+        .join(',');
+      if (seenSignatures.has(signature)) continue;
+      seenSignatures.add(signature);
+      candidates.push(candidate);
+    }
+  }
 
   const proposals: PricedProposal[] = [];
   const rejected: RejectedCandidate[] = [];

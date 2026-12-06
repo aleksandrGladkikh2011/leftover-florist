@@ -26,15 +26,6 @@ export function shadeHsl([h, s, l]: Hsl, dl = -8, ds = 0): Hsl {
   return [h, clamp(s + ds, 0, 100), clamp(l + dl, 0, 100)];
 }
 
-/** Смешение двух оттенков на цветовом круге: переход «середина — край». */
-export function mixHsl(a: Hsl, b: Hsl, t: number): Hsl {
-  return [
-    Math.round(a[0] + (b[0] - a[0]) * t),
-    Math.round(a[1] + (b[1] - a[1]) * t),
-    Math.round(a[2] + (b[2] - a[2]) * t),
-  ];
-}
-
 /** Акцент (сердцевина, зев, тычинки): контрастнее основного тона. */
 export function accentHsl([h, s, l]: Hsl): Hsl {
   const accentHue = (h + 40) % 360;

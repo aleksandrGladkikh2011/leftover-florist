@@ -32,8 +32,6 @@ export interface SpeciesVisuals {
   moodTags: string[];
   archetypeParams: Record<string, unknown>;
   leafSpec?: LeafSpec;
-  /** Вид нельзя ставить рядом с другими: сок губит соседей (нарцисс). */
-  monoOnly?: boolean;
 }
 
 const compoundRose: LeafSpec = { kind: 'compound', leaflets: 5, len: 2.6, wid: 1.6, color: [128, 34, 28] };
@@ -128,7 +126,6 @@ export const SPECIES_VISUALS: Record<string, SpeciesVisuals> = {
       coronaRuffleFreq: 6,
       tiltDeg: 30,
     },
-    monoOnly: true,
     leafSpec: leafStrap,
   },
   eustoma: {

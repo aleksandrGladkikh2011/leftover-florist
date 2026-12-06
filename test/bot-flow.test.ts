@@ -15,17 +15,6 @@ import { formatRub, type Wish } from '../src/domain/types.js';
 import { WishParseError, type ParsedWish, type WishParser } from '../src/parse/wish-parser.js';
 
 const renderControl = vi.hoisted(() => ({ fail: false }));
-const composeControl = vi.hoisted(() => ({ result: null as unknown }));
-vi.mock('../src/engine/compose.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../src/engine/compose.js')>();
-  return {
-    ...actual,
-    composeFromStock: (...args: Parameters<typeof actual.composeFromStock>) =>
-      composeControl.result
-        ? (composeControl.result as ReturnType<typeof actual.composeFromStock>)
-        : actual.composeFromStock(...args),
-  };
-});
 vi.mock('../src/engine/render.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/engine/render.js')>();
   return {
@@ -220,26 +209,10 @@ describe('бот: карточка уходит фотографией', () => {
   it('не обещает ручной эскиз, если не удалось построить ни одну картинку', async () => {
     const s = setup(new FakeWishParser(parsed(WISH)));
     const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    composeControl.result = {
-      proposals: [
-        {
-          name: 'Тестовый состав',
-          idea: 'Проверка',
-          palette: 'по остаткам',
-          lines: [],
-          price: { stemsKop: 0, markup: 1, laborKop: 0, wrapKop: 0, rawKop: 0, totalKop: 0, floorKop: 0 },
-          vaseDays: 1,
-          flowers: 0,
-        },
-      ],
-      candidates: 1,
-      rejected: [],
-    };
     renderControl.fail = true;
     try {
       await s.bot.handleUpdate(update(WISH.text));
     } finally {
-      composeControl.result = null;
       renderControl.fail = false;
       errorLog.mockRestore();
     }
