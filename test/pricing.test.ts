@@ -57,7 +57,7 @@ describe('срок вручения и сообщение покупателю',
   });
 
   it('показывает нижний бюджет и его расчётный потолок', () => {
-    const summary = wishSummary({ ...wish, budgetMaxKop: 230000 }, { kind: 'min', fromRub: 1500 });
+    const summary = wishSummary({ ...wish, budgetMaxKop: 230000 }, { kind: 'min', fromRub: 1500 }).replace(/\s+/gu, ' ');
     expect(summary).toContain('от 1 500 ₽ (потолок 2 300 ₽)');
     expect(summary).not.toContain('до 2 300 ₽');
   });
