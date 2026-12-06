@@ -161,7 +161,7 @@
         <label>Группа, куда приходят задания по оплаченным заказам</label>
         <div class="row"><select id="group"></select><button class="btn" id="saveGroup">Сохранить</button></div>
         <div id="groupMsg"></div>
-        <div class="hint">Как подключить: <ol><li>Добавьте бота в группу флористов.</li><li>Напишите в группе любое сообщение или /start.</li><li>Группа появится в списке — выберите её.</li></ol></div>
+        <div class="hint">Как подключить: <ol><li>Добавьте бота в группу флористов.</li><li>Напишите в группе команду <b id="startCmd">/start@имя_бота</b> — обычные сообщения бот в группе не видит, так устроен Telegram.</li><li>Через несколько секунд группа появится в списке — выберите её и нажмите «Сохранить».</li></ol>Если бот уже был в группе, можно просто удалить его и добавить снова.</div>
       </div>
       <div class="card" id="cardAdmins">
         <h3>3. Владельцы</h3>
@@ -234,6 +234,7 @@ function render(s) {
   $('shopName').textContent = s.shopName;
   if (document.activeElement !== $('shop')) $('shop').value = s.shopName;
   const b = s.bot;
+  $('startCmd').textContent = b.username ? `/start@${b.username}` : '/start@имя_бота';
   $('botLine').textContent = b.state === 'running' ? `@${b.username} работает` : b.state === 'error' ? 'бот: ошибка' : b.state === 'starting' ? 'бот запускается…' : 'бот не подключён';
   $('botStatus').innerHTML = b.state === 'running'
     ? `<span class="pill p-green">работает</span> <a href="https://t.me/${esc(b.username)}" target="_blank">@${esc(b.username)}</a> · токен ${esc(b.token)} (${esc(b.tokenSource)})`

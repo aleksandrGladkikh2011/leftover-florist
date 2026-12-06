@@ -198,6 +198,9 @@ export function createBot(token: string, deps: AppDeps): { bot: Bot; events: Syn
   bot.command('start', async (ctx) => {
     const role = roleOf(ctx, roles);
     if (role === 'florist') return ctx.reply('Я буду присылать сюда задания по оплаченным заказам. Команды: /stock — остатки, /sold L09 2 — продано на кассе.');
+    if (ctx.chat.type !== 'private') {
+      return ctx.reply(`Вижу группу «${ctx.chat.title ?? ''}». Чтобы сюда приходили задания по заказам, владелец выбирает её в кабинете мастерской: «Подключение» → «Чат флористов».`);
+    }
     const kb = new InlineKeyboard();
     EXAMPLES.forEach((e, i) => kb.text(e.label, `ex:${i}`).row());
     const ownerHint = isOwner(ctx, roles)
