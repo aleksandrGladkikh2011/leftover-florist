@@ -2,6 +2,11 @@
 
 Короткие записи для коллег: что изменилось в поведении и зачем. Новые записи сверху.
 
+## 2026-12-06 — proposal cards without the 3D button, higher PNG camera
+
+- Proposal cards no longer show the «Посмотреть в 3D» (View in 3D) button: the buyer sees the composition photo and the choose button. The internal 3D page `docs/preview/` stays.
+- The `three-quarter` PNG camera is raised: pitch 0.36 → 0.8, zoom 1. The composition and PNG size are unchanged; the whole bouquet stays in frame with at least 24 px margins.
+
 ## 2026-12-06 — сохраняем ограничения срока, бюджета и свежести
 
 - Явное время без дня переносится на ближайшее будущее по Москве, день без часа остаётся без времени; расчёт срока учитывает календарь Москвы. Минимальный бюджет подписывается «от» с точным потолком, а старые партии исключаются до ранжирования букетов.

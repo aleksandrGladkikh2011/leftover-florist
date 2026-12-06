@@ -26,7 +26,6 @@ import { sendReceiptStub } from '../receipts/receipts.js';
 import { isOwner, roleOf, type RoleConfig } from '../auth/roles.js';
 import { ageDays } from '../pricing/stock-view.js';
 import { card, esc, floristTask, lineText, wishSummary } from './format.js';
-import { previewUrl } from './preview.js';
 import { importCsv, type ImportPlan } from './import.js';
 
 export interface AppDeps {
@@ -68,9 +67,7 @@ export function createBot(token: string, deps: AppDeps): { bot: Bot; events: Syn
         console.error(`[render] proposal ${pid}:`, (e as Error).message);
         continue;
       }
-      const kb = new InlineKeyboard()
-        .text(`Беру — ${formatRub(p.price.totalKop)}`, `take:${pid}`)
-        .url('Посмотреть в 3D', previewUrl(deps.previewBaseUrl, p, view));
+      const kb = new InlineKeyboard().text(`Беру — ${formatRub(p.price.totalKop)}`, `take:${pid}`);
       await ctx.replyWithPhoto(new InputFile(png, `bouquet-${pid}.png`), {
         caption: card(p, view, i + 1),
         ...HTML,

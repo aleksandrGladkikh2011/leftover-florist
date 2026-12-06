@@ -8,7 +8,7 @@ export const CAMERA_PRESETS = {
   'three-quarter': {
     label: 'Вид 3/4 (витрина)',
     yaw: 0.58,
-    pitch: 0.36,
+    pitch: 0.8,
     zoom: 1.0,
     showDimensions: false,
   },

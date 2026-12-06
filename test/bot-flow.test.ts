@@ -139,7 +139,10 @@ describe('бот: карточка уходит фотографией', () => {
     );
     for (const { payload } of photos) {
       expect(payload.caption).toContain('Стебли');
-      expect(payload.reply_markup.inline_keyboard[0][0].callback_data).toMatch(/^take:\d+$/);
+      const buttons = (payload.reply_markup.inline_keyboard as { callback_data?: string; url?: string }[][]).flat();
+      expect(buttons).toHaveLength(1);
+      expect(buttons[0].callback_data).toMatch(/^take:\d+$/);
+      expect(buttons.some((b) => b.url !== undefined)).toBe(false);
       const png = await inputBytes(payload.photo as InputFile);
       expect(png.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
       const p = byHash.get(sha(png));
