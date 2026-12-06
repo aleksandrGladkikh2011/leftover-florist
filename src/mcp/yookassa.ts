@@ -58,17 +58,22 @@ function parseResult(tool: string, res: ToolResult): unknown {
 export class LiveYooKassaMcp implements YooKassaMcp {
   readonly mode = 'live' as const;
   private client?: Client;
+  private clientToken?: string;
 
-  constructor(private db: DB, private url: string, private token: string) {}
+  /** token — строка или функция: мастерская может поменять MCP-токен в кабинете без перезапуска */
+  constructor(private db: DB, private url: string, private token: string | (() => string)) {}
 
   private async connect(): Promise<Client> {
-    if (this.client) return this.client;
+    const token = typeof this.token === 'function' ? this.token() : this.token;
+    if (this.client && this.clientToken === token) return this.client;
+    if (!token) throw new Error('нет MCP-токена ЮKassa: вставьте его в кабинете мастерской');
     const client = new Client({ name: 'leftover-florist', version: '0.1.0' });
     const transport = new StreamableHTTPClientTransport(new URL(this.url), {
-      requestInit: { headers: { Authorization: `Bearer ${this.token}` } },
+      requestInit: { headers: { Authorization: `Bearer ${token}` } },
     });
     await client.connect(transport);
     this.client = client;
+    this.clientToken = token;
     return client;
   }
 

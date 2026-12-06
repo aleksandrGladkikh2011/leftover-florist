@@ -45,7 +45,7 @@
   .p-red { background: var(--red-soft); color: var(--red); }
   .p-gray { background: #eee; color: #666; }
   .muted { color: var(--muted); }
-  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-bottom: 18px; }
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; margin-bottom: 18px; }
   .step { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); cursor: pointer; }
   .step .ic { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; flex: none; background: var(--amber-soft); color: var(--amber); }
   .step.done .ic { background: var(--green-soft); color: var(--green); }
@@ -161,7 +161,13 @@
         <label>Группа, куда приходят задания по оплаченным заказам</label>
         <div class="row"><select id="group"></select><button class="btn" id="saveGroup">Сохранить</button></div>
         <div id="groupMsg"></div>
-        <div class="hint">Как подключить: <ol><li>Добавьте бота в группу флористов.</li><li>Напишите в группе команду <b id="startCmd">/start@имя_бота</b> — обычные сообщения бот в группе не видит, так устроен Telegram.</li><li>Через несколько секунд группа появится в списке — выберите её и нажмите «Сохранить».</li></ol>Если бот уже был в группе, можно просто удалить его и добавить снова.</div>
+        <div class="hint">
+          <b>Шаг 1.</b> В Telegram откройте группу флористов → «Добавить участника» → найдите бота <b id="botAt">вашего бота</b>.<br>
+          <b>Шаг 2.</b> Отправьте в этой группе сообщение, ровно такое:
+          <div class="row" style="margin:6px 0"><code id="startCmd" style="font-size:14px;background:var(--green-soft);color:var(--green);padding:6px 10px;border-radius:8px">/start@имя_бота</code><button class="btn ghost" id="copyCmd" style="padding:6px 12px">Скопировать</button></div>
+          Обычный текст не подойдёт: в группах Telegram отдаёт боту только команды.<br>
+          <b>Шаг 3.</b> Группа сама появится в списке выше. Выберите её и нажмите «Сохранить» — бот поздоровается в группе.
+        </div>
       </div>
       <div class="card" id="cardAdmins">
         <h3>3. Владельцы</h3>
@@ -170,12 +176,13 @@
         <div id="adminsMsg"></div>
         <div class="hint">Свой id можно узнать, написав боту /id.</div>
       </div>
-      <div class="card">
-        <h3>Мастерская</h3>
-        <label>Название в кабинете</label>
-        <div class="row"><input type="text" id="shop"><button class="btn" id="saveShop">Сохранить</button></div>
-        <div id="shopMsg"></div>
-        <div class="hint" id="techLine"></div>
+      <div class="card" id="cardPay">
+        <h3>4. Платежи ЮKassa</h3>
+        <div id="payStatus" class="muted"></div>
+        <label style="margin-top:12px">MCP-токен вашего магазина</label>
+        <div class="row"><input type="password" id="mcpToken" placeholder="токен из личного кабинета ЮKassa" autocomplete="off"><button class="btn" id="saveMcp">Проверить и сохранить</button></div>
+        <div id="mcpMsg"></div>
+        <div class="hint">Где взять: личный кабинет ЮKassa → Интеграция → Доступы к магазину → Токены для MCP-сервера. Деньги покупателей приходят прямо в ваш магазин. Отправку чеков от ЮKassa нужно выключить: чек бьёт ваша онлайн-касса.</div>
       </div>
     </div>
   </section>
@@ -232,9 +239,14 @@ function render(s) {
   $('login').hidden = true; $('app').hidden = false;
   const d = s.dashboard, t = d.today;
   $('shopName').textContent = s.shopName;
-  if (document.activeElement !== $('shop')) $('shop').value = s.shopName;
   const b = s.bot;
   $('startCmd').textContent = b.username ? `/start@${b.username}` : '/start@имя_бота';
+  $('botAt').textContent = b.username ? '@' + b.username : 'вашего бота (сначала подключите его в шаге 1)';
+  const pay = s.payments;
+  $('payStatus').innerHTML = s.mcpMode !== 'live' ? '<span class="pill p-amber">имитация</span> платежи не настоящие'
+    : pay.source === 'own' ? `<span class="pill p-green">ваш магазин</span> токен ${esc(pay.token)}`
+    : pay.source === 'shared' ? '<span class="pill p-amber">тестовый магазин</span> пока платежи идут в общий тестовый магазин'
+    : '<span class="pill p-red">нет токена</span> бот не сможет принять оплату';
   $('botLine').textContent = b.state === 'running' ? `@${b.username} работает` : b.state === 'error' ? 'бот: ошибка' : b.state === 'starting' ? 'бот запускается…' : 'бот не подключён';
   $('botStatus').innerHTML = b.state === 'running'
     ? `<span class="pill p-green">работает</span> <a href="https://t.me/${esc(b.username)}" target="_blank">@${esc(b.username)}</a> · токен ${esc(b.token)} (${esc(b.tokenSource)})`
@@ -246,6 +258,7 @@ function render(s) {
     ['Чат флористов', groupOk ? (s.groups.find((g) => g.id === s.roles.floristChatId)?.title ?? 'id ' + s.roles.floristChatId) : 'выберите группу', groupOk, 'settings'],
     ['Владельцы', s.roles.adminIds.length ? s.roles.adminIds.length + ' чел.' : 'добавьте свой id', s.roles.adminIds.length > 0, 'settings'],
     ['Остатки', s.stockLoaded ? d.stock.reduce((n, x) => n + x.qty, 0) + ' стеблей' : 'загрузите CSV', s.stockLoaded, 'stock'],
+    ['Платежи ЮKassa', s.payments.source === 'own' ? 'ваш магазин' : s.payments.source === 'shared' ? 'тестовый магазин' : 'вставьте MCP-токен', s.payments.source === 'own', 'settings'],
   ];
   $('steps').innerHTML = steps.map(([title, sub, done, tab], i) =>
     `<div class="step ${done ? 'done' : ''}" data-tab="${tab}"><div class="ic">${done ? '✓' : i + 1}</div><div><b>${title}</b><span>${esc(sub)}</span></div></div>`).join('');
@@ -298,7 +311,6 @@ function render(s) {
     sel.value = s.roles.floristChatId ?? '';
   }
   if (document.activeElement !== $('admins')) $('admins').value = s.roles.adminIds.join(', ');
-  $('techLine').innerHTML = `Разбор пожеланий: ${esc(s.parser === 'jev' ? 'модель Jev через OpenRouter' : 'правила (без внешней модели)')} · MCP ЮKassa: ${s.mcpMode === 'live' ? 'боевой режим' : 'имитация'}`;
 
   if (first) { first = false; if (b.state !== 'running') openTab('settings'); }
 }
@@ -323,9 +335,16 @@ $('saveAdmins').onclick = async () => {
   catch (e) { say('adminsMsg', e.message, false); }
   refresh();
 };
-$('saveShop').onclick = async () => {
-  try { await api('/api/shop', { name: $('shop').value }); say('shopMsg', 'Сохранено'); } catch (e) { say('shopMsg', e.message, false); }
-  refresh();
+$('saveMcp').onclick = async () => {
+  const btn = $('saveMcp'); btn.disabled = true; say('mcpMsg', 'Проверяю токен в ЮKassa…');
+  try { await api('/api/mcp', { token: $('mcpToken').value }); $('mcpToken').value = ''; say('mcpMsg', 'Токен принят: платежи пойдут в ваш магазин'); }
+  catch (e) { say('mcpMsg', e.message, false); }
+  btn.disabled = false; refresh();
+};
+$('copyCmd').onclick = async () => {
+  try { await navigator.clipboard.writeText($('startCmd').textContent); $('copyCmd').textContent = 'Скопировано'; }
+  catch { $('copyCmd').textContent = 'Выделите и скопируйте'; }
+  setTimeout(() => { $('copyCmd').textContent = 'Скопировать'; }, 2000);
 };
 
 $('csvFile').onchange = async (e) => { const f = e.target.files[0]; if (f) { $('csvText').value = await f.text(); $('csvPreview').click(); } };

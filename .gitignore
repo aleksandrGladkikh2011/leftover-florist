@@ -45,3 +45,6 @@ pnpm-debug.log*
 
 # Рабочие артефакты задачи: отчёты, e2e-PNG и JSON (не в git)
 .firstmate-local/
+
+# Базы и реестр мастерских платформы
+shops/

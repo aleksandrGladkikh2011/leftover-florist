@@ -40,6 +40,8 @@ export interface AppDeps {
   onChat?: (chat: { id: number; title: string; type: string }, member: boolean) => void;
   /** Ссылка входа в кабинет мастерской для команды /admin */
   cabinetLink?: () => string;
+  /** Название мастерской для приветствия покупателя */
+  shopName?: () => string;
 }
 
 const HTML = { parse_mode: 'HTML' as const, link_preview_options: { is_disabled: true } };
@@ -207,7 +209,7 @@ export function createBot(token: string, deps: AppDeps): { bot: Bot; events: Syn
       ? '\n\nВы владелец: /admin — кабинет мастерской в браузере, /stock, /orders, /log, /rules, а файл CSV с остатками можно просто прислать.'
       : '';
     await ctx.reply(
-      `Здравствуйте! Я соберу букет из того, что есть в мастерской прямо сейчас.\nНапишите, для кого, какое настроение, бюджет и к какому времени. Например:${ownerHint}`,
+      `Здравствуйте! Это ${deps.shopName?.() ?? 'мастерская'}. Я соберу букет из того, что есть прямо сейчас.\nНапишите, для кого, какое настроение, бюджет и к какому времени. Например:${ownerHint}`,
       { reply_markup: kb },
     );
   });

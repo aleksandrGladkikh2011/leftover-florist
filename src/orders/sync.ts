@@ -13,13 +13,19 @@ export interface SyncEvents {
 export class PaymentSync {
   private busy = false;
   private lastReconcile = 0;
+  private timer?: NodeJS.Timeout;
 
   constructor(private db: DB, private guard: Guard, private events: SyncEvents) {}
 
   start(intervalMs: number) {
     const tick = () => this.tick().catch((e) => console.error('[sync]', (e as Error).message));
-    setInterval(tick, intervalMs);
+    this.timer = setInterval(tick, intervalMs);
     tick();
+  }
+
+  stop() {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = undefined;
   }
 
   async tick() {

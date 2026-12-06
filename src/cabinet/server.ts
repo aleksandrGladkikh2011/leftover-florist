@@ -5,6 +5,7 @@ import type { DB } from '../db/db.js';
 import type { Rules } from '../domain/types.js';
 import { BotRuntime } from '../app/runtime.js';
 import { importCsv } from '../bot/import.js';
+import { LiveYooKassaMcp } from '../mcp/yookassa.js';
 import { getLots, getSpecies } from '../db/stock.js';
 import { getSetting, listGroups, maskToken, parseIds, setSetting } from '../settings/settings.js';
 import { buildDashboard, stockCsv } from './stats.js';
@@ -17,6 +18,9 @@ export interface CabinetDeps {
   envToken: string;
   parserName: string;
   mcpMode: 'live' | 'mock';
+  /** MCP-токен из .env: общий тестовый магазин, пока мастерская не вставила свой */
+  defaultMcpToken?: string;
+  mcpUrl?: string;
 }
 
 const PAGE = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
@@ -81,6 +85,13 @@ export function cabinetState(deps: CabinetDeps) {
     groups: listGroups(db).map((g) => ({ id: g.id, title: g.title, member: !!g.member })),
     parser: deps.parserName,
     mcpMode: deps.mcpMode,
+    payments: (() => {
+      const own = getSetting(db, 'mcp_token');
+      return {
+        source: own ? 'own' : deps.defaultMcpToken ? 'shared' : null,
+        token: maskToken(own ?? deps.defaultMcpToken),
+      };
+    })(),
     stockLoaded: lots.length > 0,
     dashboard: buildDashboard(db, rules),
   };
@@ -134,6 +145,20 @@ export function startCabinet(deps: CabinetDeps, port: number, host: string) {
         setSetting(db, 'bot_token', token);
         const status = await runtime.start(token);
         return json(res, 200, { ok: status.state !== 'error', username, status });
+      }
+
+      if (req.method === 'POST' && url.pathname === '/api/mcp') {
+        const token = String((await body(req)).token ?? '').trim();
+        if (token.length < 20) throw new HttpError(400, 'Токен слишком короткий: скопируйте его целиком из личного кабинета ЮKassa');
+        // Проверяем токен настоящим вызовом MCP: список последних платежей магазина
+        const probe = new LiveYooKassaMcp(db, deps.mcpUrl ?? 'https://mcp.yookassa.ru', token);
+        try {
+          await probe.call('get_payments', { limit: 1 }, 'кабинет: проверка токена');
+        } catch (e) {
+          throw new HttpError(400, `ЮKassa не приняла токен: ${(e as Error).message}`);
+        }
+        setSetting(db, 'mcp_token', token);
+        return json(res, 200, { ok: true });
       }
 
       if (req.method === 'POST' && url.pathname === '/api/florist') {

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Подключить мастерскую · Последний букет</title>
+<style>
+  :root { --bg: #f1f3ee; --card: #fff; --ink: #15231d; --muted: #55665e; --line: #ccd5ce; --stem: #3f6b57; --stem-soft: #e1ece5; --petal: #b4405b; --red: #b4413a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--bg); color: var(--ink); font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 24px 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 28px; width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 18px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--stem); }
+  h1 { font-size: 26px; line-height: 1.2; margin: 0; font-weight: 600; }
+  p { margin: 0; color: var(--muted); }
+  ol { margin: 0; padding-left: 20px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+  label { font-size: 14px; color: var(--muted); display: block; margin-bottom: 6px; }
+  input { width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; font: inherit; }
+  button { border: 0; background: var(--petal); color: #fff; padding: 13px 20px; border-radius: 999px; font: 600 16px inherit; font-family: inherit; cursor: pointer; width: 100%; }
+  button:disabled { opacity: .6; cursor: default; }
+  .msg { font-size: 14px; min-height: 20px; }
+  .msg.err { color: var(--red); }
+  .note { font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 14px; }
+</style>
+</head>
+<body>
+<form class="card" id="form">
+  <div class="brand"><svg width="22" height="22" viewBox="0 0 26 26" aria-hidden="true"><path d="M13 25 V11" stroke="#3f6b57" stroke-width="1.8" fill="none"/><circle cx="13" cy="7" r="5" fill="#b4405b"/><circle cx="7" cy="9" r="2.4" fill="#3f6b57"/></svg>Последний букет</div>
+  <h1>Подключить мастерскую</h1>
+  <p>Назовите мастерскую — мы сразу создадим ей кабинет с демо-складом. Дальше всё в кабинете:</p>
+  <ol>
+    <li>токен вашего бота от @BotFather;</li>
+    <li>группа флористов в Telegram;</li>
+    <li>MCP-токен вашего магазина ЮKassa;</li>
+    <li>ваши остатки из Excel или CSV.</li>
+  </ol>
+  <div>
+    <label for="name">Название мастерской</label>
+    <input id="name" name="name" placeholder="Например, Пион на Арбате" maxlength="60" required autofocus>
+  </div>
+  <button id="go" type="submit">Создать кабинет</button>
+  <div class="msg" id="msg"></div>
+  <div class="note" id="note">Кабинет откроется на этом компьютере. Ссылку на него владелец потом получает в своём боте командой /admin.</div>
+</form>
+<script>
+const msg = document.getElementById('msg');
+document.getElementById('form').onsubmit = async (e) => {
+  e.preventDefault();
+  const btn = document.getElementById('go');
+  btn.disabled = true; msg.className = 'msg'; msg.textContent = 'Поднимаем мастерскую…';
+  try {
+    const res = await fetch('/api/shops', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Connect': '1' }, body: JSON.stringify({ name: document.getElementById('name').value }) });
+    const out = await res.json();
+    if (!res.ok) throw new Error(out.error || res.statusText);
+    msg.textContent = `Готово: «${out.name}». Открываем кабинет…`;
+    location.href = out.link;
+  } catch (err) {
+    msg.className = 'msg err'; msg.textContent = err.message; btn.disabled = false;
+  }
+};
+fetch('/api/info').then((r) => r.json()).then((i) => {
+  if (i.shops) document.getElementById('note').textContent += ` Уже подключено мастерских: ${i.shops}.`;
+}).catch(() => {});
+</script>
+</body>
+</html>

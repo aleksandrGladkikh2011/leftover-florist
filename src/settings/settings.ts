@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { DB } from '../db/db.js';
 
 /** Настройки мастерской, которые владелец меняет в кабинете. Значения в базе важнее .env. */
-export type SettingKey = 'bot_token' | 'florist_chat_id' | 'admin_ids' | 'shop_name' | 'cabinet_key';
+export type SettingKey = 'bot_token' | 'florist_chat_id' | 'admin_ids' | 'shop_name' | 'cabinet_key' | 'mcp_token';
 
 export function getSetting(db: DB, key: SettingKey): string | undefined {
   const r = db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as { value: string } | undefined;
