@@ -11,7 +11,7 @@ const list = (v: string | undefined) =>
 
 const schema = z.object({
   TELEGRAM_BOT_TOKEN: z.string().default(''),
-  YOOKASSA_MCP_URL: z.string().url().default('https://mcp.yookassa.ru'),
+  YOOKASSA_MCP_URL: z.string().url().default('https://mcp.yookassa.ru/hackathon'),
   YOOKASSA_MCP_TOKEN: z.string().default(''),
   MCP_MODE: z.enum(['live', 'mock']).optional(),
   ANTHROPIC_API_KEY: z.string().default(''),

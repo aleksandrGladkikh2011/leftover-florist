@@ -2,7 +2,7 @@ import 'dotenv/config';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 
-const url = process.env.YOOKASSA_MCP_URL ?? 'https://mcp.yookassa.ru';
+const url = process.env.YOOKASSA_MCP_URL ?? 'https://mcp.yookassa.ru/hackathon';
 const token = process.env.YOOKASSA_MCP_TOKEN;
 if (!token) throw new Error('Нет YOOKASSA_MCP_TOKEN в .env');
 

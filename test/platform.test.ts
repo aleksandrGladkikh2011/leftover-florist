@@ -23,7 +23,7 @@ function setup() {
     wishParser: new RuleWishParser(),
     parserName: 'rules',
     mcpMode: 'mock',
-    mcpUrl: 'https://mcp.yookassa.ru',
+    mcpUrl: 'https://mcp.yookassa.ru/hackathon',
     defaultMcpToken: '',
     previewBaseUrl: '',
     paymentPollMs: 60_000,

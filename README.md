@@ -18,7 +18,7 @@
 
 ## MCP ЮKassa
 
-Подключение: `@modelcontextprotocol/sdk`, `StreamableHTTPClientTransport` к `https://mcp.yookassa.ru`, `Authorization: Bearer <MCP-токен>`.
+Подключение: `@modelcontextprotocol/sdk`, `StreamableHTTPClientTransport` к `https://mcp.yookassa.ru/hackathon`, `Authorization: Bearer <MCP-токен>`.
 
 | Инструмент | Где используется |
 |---|---|
@@ -32,7 +32,8 @@
 Что выяснили на живом сервере:
 
 - инструменты называются `get_payments` и `get_refunds`, а не `get_payments_list` и `get_refunds_list`, как в документации;
-- через MCP нельзя передать данные чека, поэтому у магазина должна быть выключена отправка чеков от ЮKassa (иначе `create_payment` отвечает `Receipt is missing or illegal`). Чек по 54-ФЗ бьёт облачная касса мастерской, в MVP вместо неё заглушка `src/receipts`.
+- подключаемся к серверу для хакатона `https://mcp.yookassa.ru/hackathon`: на боевом `https://mcp.yookassa.ru` нет `create_refund`, `get_receipts` и параметра `receipt` у `create_payment`;
+- в тестовом магазине выключен режим проверки чеков (так разрешает документация хакатона), поэтому `create_payment` идёт без `receipt`. Чек по 54-ФЗ бьёт облачная касса мастерской, в MVP вместо неё заглушка `src/receipts`.
 
 ### Что проверяет Guard
 

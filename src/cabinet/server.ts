@@ -151,7 +151,7 @@ export function startCabinet(deps: CabinetDeps, port: number, host: string) {
         const token = String((await body(req)).token ?? '').trim();
         if (token.length < 20) throw new HttpError(400, 'Токен слишком короткий: скопируйте его целиком из личного кабинета ЮKassa');
         // Проверяем токен настоящим вызовом MCP: список последних платежей магазина
-        const probe = new LiveYooKassaMcp(db, deps.mcpUrl ?? 'https://mcp.yookassa.ru', token);
+        const probe = new LiveYooKassaMcp(db, deps.mcpUrl ?? 'https://mcp.yookassa.ru/hackathon', token);
         try {
           await probe.call('get_payments', { limit: 1 }, 'кабинет: проверка токена');
         } catch (e) {
