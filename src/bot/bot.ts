@@ -311,14 +311,15 @@ export function createBot(token: string, deps: AppDeps): { bot: Bot; events: Syn
     if (ctx.chat.type !== 'private') {
       return ctx.reply(`Вижу группу «${ctx.chat.title ?? ''}». Чтобы сюда приходили задания по заказам, владелец выбирает её в кабинете мастерской: «Подключение» → «Чат флористов».`);
     }
-    const kb = new InlineKeyboard();
-    EXAMPLES.forEach((e, i) => kb.text(e.label, `ex:${i}`).row());
+    // /start — всегда с чистого листа: прежние фильтры («без роз», бюджет) не переносятся
+    dialogues.delete(ctx.chat.id);
     const ownerHint = isOwner(ctx, roles)
       ? '\n\nВы владелец: /admin — кабинет мастерской в браузере, /stock, /orders, /log, /rules, а файл CSV с остатками можно просто прислать.'
       : '';
     await ctx.reply(
-      `Здравствуйте! Это ${deps.shopName?.() ?? 'мастерская'}. Я соберу букет из того, что есть прямо сейчас.\nНапишите, для кого, какое настроение, бюджет и к какому времени. Например:${ownerHint}`,
-      { reply_markup: kb },
+      `Здравствуйте! Это ${deps.shopName?.() ?? 'мастерская'}. Я соберу букет из того, что есть прямо сейчас.\n` +
+        `Напишите своими словами, кому букет, какое настроение, бюджет и к какому времени. ` +
+        `Например: «маме на день рождения, нежное, до 4000 к 18:00».${ownerHint}`,
     );
   });
 

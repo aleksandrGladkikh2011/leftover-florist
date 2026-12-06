@@ -172,13 +172,25 @@ async function buyAndPay(s: S) {
 }
 
 describe('приветствие и роли', () => {
-  it('покупатель видит название мастерской и примеры, без команд владельца', async () => {
+  it('покупатель видит название мастерской и пишет пожелание сам — без кнопок-примеров и команд владельца', async () => {
     const s = setup();
     await s.send(message(privateChat(BUYER), BUYER, '/start'));
     const hello = s.calls.at(-1)!;
     expect(hello.payload.text).toMatch(/^Здравствуйте! Это «Пион»\./);
+    expect(hello.payload.text).toMatch(/Напишите своими словами/);
     expect(hello.payload.text).not.toMatch(/\/admin/);
-    expect((hello.payload.reply_markup.inline_keyboard as { callback_data: string }[][]).flat().map((b) => b.callback_data)).toEqual(['ex:0', 'ex:1', 'ex:2']);
+    expect(hello.payload.reply_markup).toBeUndefined();
+  });
+
+  it('/start сбрасывает прежние фильтры: следующий текст — новое пожелание, а не уточнение', async () => {
+    const s = setup();
+    await s.send(message(privateChat(BUYER), BUYER, 'маме нежное без роз'));
+    await s.send(message(privateChat(BUYER), BUYER, '/start'));
+    const before = s.calls.length;
+    await s.send(message(privateChat(BUYER), BUYER, 'свидание, хочу поразить'));
+    const texts = s.calls.slice(before).map((c) => String(c.payload.text ?? c.payload.caption ?? ''));
+    expect(texts.some((t) => /уточнение/.test(t))).toBe(false);
+    expect(texts.some((t) => /^Понял:/.test(t))).toBe(true);
   });
 
   it('владелец видит подсказку про кабинет', async () => {
