@@ -114,17 +114,20 @@ describe('вопросы модели принятия решений', () => {
 });
 
 describe('бюджет из корзин модели', () => {
-  it('нижний край корзины: «до 1 500 ₽» не разрешает 1 550 ₽', async () => {
+  it('«до 1 500 ₽» допускает шаг точности, но сохраняет названный предел', async () => {
     const { parser: p } = parser({ budget_kind: 'max', budget_range: 'b1500', budget_fine_b1500: 'f1500' });
     const parsed = await p.parse('нежное до 1 500 ₽', realView, rules, now);
     expect(parsed.budget.kind).toBe('max');
-    expect(parsed.wish.budgetMaxKop).toBe(150000);
+    expect(parsed.budget.fromRub).toBe(1500);
+    expect(parsed.wish.budgetMaxKop).toBe(175000);
+    expect(parsed.recognized).toContain('бюджет до 1500 ₽');
   });
 
   it('явно названный бюджет 3 000 ₽ сохраняется без бюджета по умолчанию', async () => {
     const { parser: p } = parser(BUDGET_3000);
     const parsed = await p.parse('до 3 000 ₽', realView, rules, now);
-    expect(parsed.wish.budgetMaxKop).toBe(300000);
+    expect(parsed.wish.budgetMaxKop).toBe(325000);
+    expect(parsed.budget.fromRub).toBe(3000);
     expect(parsed.budget.zero).toBeUndefined();
   });
 
@@ -185,7 +188,7 @@ describe('бюджет из корзин модели', () => {
       budget_range: { type: 'choice', choice: 'b8000' },
       budget_fine_b8000: { type: 'choice', choice: 'f11500' },
     });
-    expect(fine.budgetMaxKop).toBe(1150000);
+    expect(fine.budgetMaxKop).toBe(1175000);
     const open = resolveBudgetFromAnswers({
       budget_kind: { type: 'choice', choice: 'about' },
       budget_range: { type: 'choice', choice: OPEN_BUDGET_RANGE_KEY },
@@ -198,8 +201,8 @@ describe('бюджет из корзин модели', () => {
     expect(budgetFromBucket('about', 1000, 1500).budgetMaxKop).toBe(125000);
     expect(budgetFromBucket('about', 3000, 3500).budgetMaxKop).toBe(325000);
     expect(budgetFromBucket('about', 8000, 8500).budgetMaxKop).toBe(825000);
-    // «до» и «от» не меняются: потолок «до» — нижний край корзины
-    expect(budgetFromBucket('max', 1500, 2000).budgetMaxKop).toBe(150000);
+    // «до» допускает ещё 250 ₽, «от» сохраняет прежний запас
+    expect(budgetFromBucket('max', 1500, 2000).budgetMaxKop).toBe(175000);
     expect(budgetFromBucket('min', 1500, 2000).budgetMaxKop).toBe(230000);
   });
 
@@ -272,16 +275,18 @@ describe('срок с точностью до 15 минут', () => {
     expect(parsed.recognized.join(' ')).not.toContain('12:00');
   });
 
-  it('вечер без минут ставится на начало названного часа', async () => {
+  it('время суток без названного часа сохраняет срок только как день', async () => {
     const { parser: p } = parser({
       ...BUDGET_3000,
       occasion: 'date',
       mood: 'romantic',
       deadline_day: 'today',
-      deadline_hour: 'hour19',
+      deadline_hour: 'none',
     });
     const parsed = await p.parse('На свидание сегодня вечером, романтично, до 3 000 ₽', realView, rules, now);
-    expect(parsed.wish.deadline).toBe('2026-12-05T16:00:00.000Z');
+    expect(parsed.wish.deadline).toBe('2026-12-05');
+    expect(parsed.recognized.join(' ')).toContain('срок 05.12');
+    expect(parsed.recognized.join(' ')).not.toContain('19:00');
   });
 
   it('час вне 0–23 — ошибка разбора', async () => {

@@ -24,7 +24,7 @@ import {
 import type { SyncEvents } from '../orders/sync.js';
 import { sendReceiptStub } from '../receipts/receipts.js';
 import { isOwner, roleOf, type RoleConfig } from '../auth/roles.js';
-import { ageDays } from '../pricing/stock-view.js';
+import { ageDays, type StockView } from '../pricing/stock-view.js';
 import { card, esc, floristTask, lineText, wishSummary } from './format.js';
 import { importCsv, type ImportPlan } from './import.js';
 
@@ -71,8 +71,7 @@ export function createBot(token: string, deps: AppDeps): { bot: Bot; events: Syn
   });
 
   // Карточка уходит фотографией: PNG рисует сервер ровно по строкам предложения
-  async function sendProposals(ctx: Context, wishId: number, proposals: PricedProposal[], scene: RenderOptions) {
-    const view = stockView(db);
+  async function sendProposals(ctx: Context, wishId: number, proposals: PricedProposal[], view: StockView, scene: RenderOptions) {
     let sent = 0;
     for (const [i, p] of proposals.entries()) {
       const pid = saveProposal(db, wishId, p);
@@ -101,10 +100,10 @@ export function createBot(token: string, deps: AppDeps): { bot: Bot; events: Syn
     busy.add(chatId);
     try {
       await ctx.replyWithChatAction('typing');
-      const view = stockView(db);
+      const parseView = stockView(db);
       let parsed;
       try {
-        parsed = await wishParser.parse(text, view, rules, view.now);
+        parsed = await wishParser.parse(text, parseView, rules, parseView.now);
       } catch (e) {
         // Модель не ответила или ответила не по схеме: честно говорим об этом, эвристики нет
         const reason = e instanceof WishParseError ? `${e.code}: ${e.message}` : (e as Error).message;
@@ -116,8 +115,13 @@ export function createBot(token: string, deps: AppDeps): { bot: Bot; events: Syn
       }
       const { wish, query } = parsed;
       const wait = await ctx.reply(`Понял: ${esc(wishSummary(wish, parsed.budget))}.\nСобираю из того, что есть сейчас…`, HTML);
+      const view = stockView(db);
       const res = composeFromStock(wish, query, view, rules);
-      const wishId = saveWish(db, chatId, ctx.from!.id, wish);
+      const wishId = saveWish(db, chatId, ctx.from!.id, {
+        ...wish,
+        includeColors: query.includeColors,
+        requiredSpeciesGroups: query.requiredSpeciesGroups,
+      });
       await ctx.api.deleteMessage(chatId, wait.message_id).catch(() => undefined);
       if (!res.proposals.length) {
         // Явно названный ноль или сумма ниже минимальной цены — честный отказ, а не «нет остатков»
@@ -133,9 +137,9 @@ export function createBot(token: string, deps: AppDeps): { bot: Bot; events: Syn
         );
       }
       await ctx.reply(`${esc(wishSummary(wish, parsed.budget))}\nВот что можно собрать из сегодняшних остатков:`, HTML);
-      const sent = await sendProposals(ctx, wishId, res.proposals, { size: wish.size, density: query.density, shape: query.shape });
+      const sent = await sendProposals(ctx, wishId, res.proposals, view, { size: wish.size, density: query.density, shape: query.shape });
       if (!sent) {
-        return ctx.reply('Состав нашёлся, но картинку сейчас не построить — мастерская пришлёт эскиз вручную. Напишите пожелание ещё раз через минуту.');
+        return ctx.reply('Состав нашёлся, но картинку сейчас не построить. Напишите пожелание ещё раз через минуту.');
       }
     } finally {
       busy.delete(chatId);

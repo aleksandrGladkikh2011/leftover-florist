@@ -1,17 +1,30 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { InputFile, type Bot } from 'grammy';
 import type { Update } from 'grammy/types';
 import { createBot } from '../src/bot/bot.js';
-import { openDb, seedIfEmpty } from '../src/db/db.js';
+import { openDb, seedIfEmpty, type DB } from '../src/db/db.js';
+import { getProposal } from '../src/orders/orders.js';
 import { loadRules, loadStockSeed } from '../src/data/load.js';
 import { MockYooKassaMcp } from '../src/mcp/yookassa.js';
 import { Guard } from '../src/guard/guard.js';
-import { stockView } from '../src/db/stock.js';
+import { adjustLot, getLots, setLotQty, stockView } from '../src/db/stock.js';
 import { composeFromStock, type EngineQuery } from '../src/engine/compose.js';
 import { renderBouquetPng } from '../src/engine/render.js';
 import { formatRub, type Wish } from '../src/domain/types.js';
 import { WishParseError, type ParsedWish, type WishParser } from '../src/parse/wish-parser.js';
+
+const renderControl = vi.hoisted(() => ({ fail: false }));
+vi.mock('../src/engine/render.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/engine/render.js')>();
+  return {
+    ...actual,
+    renderBouquetPng: (...args: Parameters<typeof actual.renderBouquetPng>) => {
+      if (renderControl.fail) throw new Error('test render failure');
+      return actual.renderBouquetPng(...args);
+    },
+  };
+});
 
 /**
  * Тестовый двойник разбора: модель в тестах не вызывается.
@@ -65,7 +78,22 @@ const parsed = (wish: Wish): ParsedWish => ({
 
 type Call = { method: string; payload: Record<string, any> }; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-function setup(parser: WishParser) {
+function depleteStock(db: DB, reason: string): void {
+  for (const lot of getLots(db)) {
+    if (lot.qty > 0) adjustLot(db, lot.id, -lot.qty, reason, 'test');
+  }
+}
+
+class StockDepletingWishParser implements WishParser {
+  constructor(private readonly db: DB) {}
+
+  async parse(text: string): Promise<ParsedWish> {
+    depleteStock(this.db, 'продано во время разбора');
+    return { ...parsed(WISH), wish: { ...WISH, text } };
+  }
+}
+
+function setup(parser: WishParser | ((db: DB) => WishParser), onApiCall?: (db: DB, call: Call) => void) {
   const db = openDb(':memory:');
   const seed = loadStockSeed();
   seedIfEmpty(db, seed.species, seed.lots);
@@ -75,7 +103,7 @@ function setup(parser: WishParser) {
     db,
     rules,
     guard,
-    wishParser: parser,
+    wishParser: typeof parser === 'function' ? parser(db) : parser,
     roles: { adminIds: [], floristChatId: undefined },
     previewBaseUrl: 'https://example.com/preview/',
   });
@@ -91,7 +119,9 @@ function setup(parser: WishParser) {
   const calls: Call[] = [];
   // Подставной транспорт: настоящий бот, но сеть заменена записью вызовов
   bot.api.config.use((async (_prev: unknown, method: string, payload: Record<string, any>) => {
-    calls.push({ method, payload });
+    const call = { method, payload };
+    calls.push(call);
+    onApiCall?.(db, call);
     return { ok: true, result: { message_id: calls.length, date: 0, chat: { id: 100, type: 'private' } } };
   }) as never);
   const view = stockView(db);
@@ -107,6 +137,24 @@ function update(text: string): Update {
       chat: { id: 100, type: 'private', first_name: 'Тест' },
       from: { id: 100, is_bot: false, first_name: 'Тест' },
       text,
+    },
+  } as Update;
+}
+
+function callbackUpdate(data: string): Update {
+  return {
+    update_id: 2,
+    callback_query: {
+      id: 'test-callback',
+      from: { id: 100, is_bot: false, first_name: 'Тест' },
+      message: {
+        message_id: 1,
+        date: Math.floor(Date.now() / 1000),
+        chat: { id: 100, type: 'private', first_name: 'Тест' },
+        text: 'Вариант букета',
+      },
+      chat_instance: 'test-chat-instance',
+      data,
     },
   } as Update;
 }
@@ -156,6 +204,107 @@ describe('бот: карточка уходит фотографией', () => {
       expect(payload.caption).toContain(p!.name);
       expect(payload.caption).toContain(formatRub(p!.price.totalKop));
     }
+  });
+
+  it('не обещает ручной эскиз, если не удалось построить ни одну картинку', async () => {
+    const s = setup(new FakeWishParser(parsed(WISH)));
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    renderControl.fail = true;
+    try {
+      await s.bot.handleUpdate(update(WISH.text));
+    } finally {
+      renderControl.fail = false;
+      errorLog.mockRestore();
+    }
+
+    const replies = s.calls.filter((call) => call.method === 'sendMessage').map((call) => String(call.payload.text));
+    expect(replies[replies.length - 1]).toBe(
+      'Состав нашёлся, но картинку сейчас не построить. Напишите пожелание ещё раз через минуту.',
+    );
+    expect(s.calls.filter((call) => call.method === 'sendPhoto')).toHaveLength(0);
+  });
+
+  it('обновляет склад после разбора до подбора и не предлагает уже проданные партии', async () => {
+    const s = setup((db) => new StockDepletingWishParser(db));
+    await s.bot.handleUpdate(update(WISH.text));
+
+    expect(s.calls.filter((c) => c.method === 'sendPhoto')).toHaveLength(0);
+    const replies = s.calls.filter((c) => c.method === 'sendMessage').map((c) => String(c.payload.text));
+    expect(replies.some((text) => text.includes('Из сегодняшних остатков под это пожелание букет не собрать.'))).toBe(true);
+  });
+
+  it('снимает склад после ответа о ходе работы перед подбором', async () => {
+    const s = setup(new FakeWishParser(parsed(WISH)), (db, call) => {
+      if (call.method === 'sendMessage' && String(call.payload.text).includes('Собираю из того, что есть сейчас')) {
+        depleteStock(db, 'продано во время ответа');
+      }
+    });
+    await s.bot.handleUpdate(update(WISH.text));
+
+    expect(s.calls.filter((c) => c.method === 'sendPhoto')).toHaveLength(0);
+    const replies = s.calls.filter((c) => c.method === 'sendMessage').map((c) => String(c.payload.text));
+    expect(replies.some((text) => text.includes('Из сегодняшних остатков под это пожелание букет не собрать.'))).toBe(true);
+  });
+
+  it('в замене сохраняется ограничение на запрошенный цвет', async () => {
+    const redWish = { ...WISH, palette: undefined, occasion: undefined };
+    const redParsed: ParsedWish = {
+      ...parsed(redWish),
+      query: { ...QUERY, mood: 'any', includeColors: ['красный'] },
+    };
+    const s = setup(new FakeWishParser(redParsed));
+    s.db.prepare('UPDATE stem_lots SET color = ?, color_family = ?, hex = ?, qty = ? WHERE id = ?').run(
+      'красный',
+      'красный',
+      '#B3122E',
+      20,
+      'L09',
+    );
+    await s.bot.handleUpdate(update('красный букет'));
+
+    const photo = s.calls.find((call) => call.method === 'sendPhoto');
+    expect(photo).toBeDefined();
+    const buttons = (photo!.payload.reply_markup.inline_keyboard as { callback_data?: string }[][]).flat();
+    const take = buttons.find((button) => button.callback_data?.startsWith('take:'))!;
+    const proposalId = Number(take.callback_data!.slice('take:'.length));
+    const selected = getProposal(s.db, proposalId)!.proposal;
+    const missing = selected.lines.find((line) => line.lotId === 'L03')!;
+    expect(missing).toBeDefined();
+    setLotQty(s.db, missing.lotId, 0, 'продано до выбора', 'test');
+
+    await s.bot.handleUpdate(callbackUpdate(take.callback_data!));
+
+    const replies = s.calls.filter((call) => call.method === 'sendMessage').map((call) => String(call.payload.text));
+    expect(replies.some((text) => text.includes('замены той же роли в рамках бюджета не нашлось'))).toBe(true);
+    expect(replies.some((text) => text.includes('Могу заменить на цветок той же роли'))).toBe(false);
+  });
+
+  it('в замене сохраняется обязательная группа видов', async () => {
+    const groupWish = { ...WISH, palette: undefined, occasion: undefined };
+    const groupParsed: ParsedWish = {
+      ...parsed(groupWish),
+      query: { ...QUERY, mood: 'any', requiredSpeciesGroups: [['L09']] },
+    };
+    const s = setup(new FakeWishParser(groupParsed));
+    s.db.prepare('UPDATE stem_lots SET qty = 20 WHERE id = ?').run('L09');
+    s.db.prepare('UPDATE stem_lots SET qty = 0 WHERE id = ?').run('L10');
+    await s.bot.handleUpdate(update('букет с эустомой'));
+
+    const photo = s.calls.find((call) => call.method === 'sendPhoto');
+    expect(photo).toBeDefined();
+    const buttons = (photo!.payload.reply_markup.inline_keyboard as { callback_data?: string }[][]).flat();
+    const take = buttons.find((button) => button.callback_data?.startsWith('take:'))!;
+    const proposalId = Number(take.callback_data!.slice('take:'.length));
+    const selected = getProposal(s.db, proposalId)!.proposal;
+    const missing = selected.lines.find((line) => line.lotId === 'L09')!;
+    expect(missing).toBeDefined();
+    setLotQty(s.db, missing.lotId, 0, 'продано до выбора', 'test');
+
+    await s.bot.handleUpdate(callbackUpdate(take.callback_data!));
+
+    const replies = s.calls.filter((call) => call.method === 'sendMessage').map((call) => String(call.payload.text));
+    expect(replies.some((text) => text.includes('замены той же роли в рамках бюджета не нашлось'))).toBe(true);
+    expect(replies.some((text) => text.includes('Могу заменить на цветок той же роли'))).toBe(false);
   });
 
   it('нулевой бюджет: отказ называет ноль и минимальную цену, карточки не отправляются', async () => {

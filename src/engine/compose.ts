@@ -36,7 +36,6 @@ export interface ComposeFromStockResult {
   rejected: RejectedCandidate[];
 }
 
-const MAX_CANDIDATES = 24;
 const MAX_PROPOSALS = 3;
 
 export function composeFromStock(wish: Wish, query: EngineQuery, view: StockView, rules: Rules): ComposeFromStockResult {
@@ -73,14 +72,16 @@ export function composeFromStock(wish: Wish, query: EngineQuery, view: StockView
     requiredSpeciesGroups: query.requiredSpeciesGroups,
     pinnedSpeciesIds: query.pinnedSpeciesIds ?? [],
   };
-  // Заполнитель (гипсофила, хамелациум) — необязательная добавка к зелени: в первом
-  // проходе его нет, во втором он есть. Так подборщик не занимает им всю лёгкую роль.
+  // Solver maps filler and greenery to one light role, but project validation separates their shares;
+  // an all-filler light role breaks the greenery minimum and filler maximum.
+  // Filler-free candidates come first; filler is offered only if fewer than three filler-free
+  // candidates pass the existing rules.
   const gardenOnly = entries.filter((e) => view.species.get(e.speciesId)?.role !== 'filler');
   const variants = gardenOnly.length === entries.length ? [entries] : [gardenOnly, entries];
   const candidates: { items: { speciesId: string; species: CatalogEntry; count: number }[]; title: string; explanation: string }[] = [];
   const seenSignatures = new Set<string>();
-  for (const catalog of variants) {
-    for (const candidate of solveBouquets(catalog, solvedQuery, MAX_CANDIDATES) as typeof candidates) {
+  for (const candidateCatalog of variants) {
+    for (const candidate of solveBouquets(candidateCatalog, solvedQuery, Infinity) as typeof candidates) {
       const signature = candidate.items
         .map((item) => `${item.speciesId}x${item.count}`)
         .sort()

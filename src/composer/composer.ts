@@ -248,7 +248,7 @@ export function findSubstitutes(p: PricedProposal, missingLotId: string, wish: W
       const cand: Proposal = { name: p.name, idea: p.idea, palette: p.palette, lines };
       const sp = view.species.get(c.speciesId)!;
       const r = validateProposal(cand, wish, view, rules);
-      if (r.ok && r.priced) {
+      if (r.ok && r.priced && preservesSubstitutionConstraints(lines, wish, view)) {
         const diff = r.priced.price.totalKop - p.price.totalKop;
         const same = c.colorFamily === missing.colorFamily;
         options.push({
@@ -264,4 +264,24 @@ export function findSubstitutes(p: PricedProposal, missingLotId: string, wish: W
   }
   options.sort((a, b) => Math.abs(a.proposal.price.totalKop - p.price.totalKop) - Math.abs(b.proposal.price.totalKop - p.price.totalKop));
   return { options, rejected };
+}
+
+function preservesSubstitutionConstraints(lines: ProposalLine[], wish: Wish, view: StockView): boolean {
+  const includeColors = wish.includeColors ?? [];
+  if (
+    includeColors.length &&
+    lines.some((candidateLine) => {
+      const lot = view.lots.get(candidateLine.lotId);
+      const species = lot ? view.species.get(lot.speciesId) : undefined;
+      return Boolean(
+        lot &&
+          species &&
+          (species.role === 'focal' || species.role === 'secondary') &&
+          !includeColors.includes(lot.color),
+      );
+    })
+  ) {
+    return false;
+  }
+  return (wish.requiredSpeciesGroups ?? []).every((group) => lines.some((candidateLine) => group.includes(candidateLine.lotId)));
 }

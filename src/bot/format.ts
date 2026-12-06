@@ -55,11 +55,13 @@ export function card(p: PricedProposal, view: StockView, index?: number): string
 
 export function wishSummary(w: Wish, budget?: { kind: string; fromRub?: number }): string {
   const budgetText =
-    budget?.kind === 'about' && budget.fromRub !== undefined
-      ? `около ${formatRub(budget.fromRub * 100)}`
-      : budget?.kind === 'min' && budget.fromRub !== undefined
-        ? `от ${formatRub(budget.fromRub * 100)} (потолок ${formatRub(w.budgetMaxKop)})`
-        : `до ${formatRub(w.budgetMaxKop)}`;
+    budget?.kind === 'max' && budget.fromRub !== undefined
+      ? `до ${formatRub(budget.fromRub * 100)}`
+      : budget?.kind === 'about' && budget.fromRub !== undefined
+        ? `около ${formatRub(budget.fromRub * 100)}`
+        : budget?.kind === 'min' && budget.fromRub !== undefined
+          ? `от ${formatRub(budget.fromRub * 100)} (потолок ${formatRub(w.budgetMaxKop)})`
+          : `до ${formatRub(w.budgetMaxKop)}`;
   const parts = [
     w.occasion && `повод: ${w.occasion}`,
     w.palette && `палитра: ${w.palette}`,
