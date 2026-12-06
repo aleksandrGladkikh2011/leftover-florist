@@ -19,6 +19,7 @@ console.log(`Разбор пожелания: ${useJev ? `${config.decisionModel
 
 const platform = new Platform(config.shopsDir, config.cabinetPort, {
   cabinetHost: config.cabinetHost,
+  publicHost: config.publicHost,
   rules,
   wishParser,
   parserName: useJev ? 'jev' : 'rules',
@@ -34,8 +35,7 @@ platform.ensureDefault({ name: 'Мастерская', dbPath: config.dbPath });
 await platform.startAll({ botToken: config.botToken, adminIds: config.adminIds, floristChatId: config.floristChatId });
 
 platform.serve(config.connectPort, config.cabinetHost);
-const host = config.cabinetHost === '0.0.0.0' ? 'localhost' : config.cabinetHost;
-console.log(`Подключение новых мастерских: http://${host}:${config.connectPort}/`);
+console.log(`Подключение новых мастерских: http://${config.publicHost}:${config.connectPort}/`);
 
 const stop = () => {
   void platform.stopAll().finally(() => process.exit(0));

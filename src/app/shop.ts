@@ -16,6 +16,8 @@ export interface ShopOptions {
   dbPath: string;
   cabinetPort: number;
   cabinetHost: string;
+  /** Адрес в ссылках входа; по умолчанию адрес, на котором слушает кабинет */
+  publicHost?: string;
   rules: Rules;
   wishParser: WishParser;
   parserName: string;
@@ -63,7 +65,7 @@ export async function startShop(o: ShopOptions): Promise<RunningShop> {
   };
 
   const key = ensureCabinetKey(db);
-  const host = o.cabinetHost === '0.0.0.0' ? 'localhost' : o.cabinetHost;
+  const host = o.publicHost ?? (o.cabinetHost === '0.0.0.0' ? 'localhost' : o.cabinetHost);
   const link = () => `http://${host}:${o.cabinetPort}/login?key=${key}`;
   const name = () => getSetting(db, 'shop_name') ?? o.name;
 
