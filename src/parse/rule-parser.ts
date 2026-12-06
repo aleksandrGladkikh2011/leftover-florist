@@ -7,7 +7,7 @@
 import type { Rules, Size, Wish } from '../domain/types.js';
 import type { EngineQuery } from '../engine/compose.js';
 import type { StockView } from '../pricing/stock-view.js';
-import { deadlineIso, type ResolvedBudget } from './questions.js';
+import { deadlineIso, sizeForBudget, type ResolvedBudget } from './questions.js';
 import { DEFAULT_BUDGET_KOP, parseContext, type ParsedWish, type WishParser } from './wish-parser.js';
 
 const OCCASIONS: [RegExp, string][] = [
@@ -104,7 +104,7 @@ export class RuleWishParser implements WishParser {
     const budget: ResolvedBudget =
       parsedBudget.kind === 'none' ? { kind: 'none', budgetMaxKop: DEFAULT_BUDGET_KOP } : parsedBudget;
 
-    let size: Size = budget.budgetMaxKop <= 250_000 ? 'S' : budget.budgetMaxKop >= 1_000_000 ? 'L' : 'M';
+    let size: Size = sizeForBudget(budget.budgetMaxKop);
     if (/маленьк|небольш|скромн|компактн/.test(t)) size = 'S';
     if (/больш|пышн|огромн|шикарн/.test(t)) size = 'L';
 

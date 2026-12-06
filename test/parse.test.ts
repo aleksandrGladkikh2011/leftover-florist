@@ -114,6 +114,16 @@ describe('вопросы модели принятия решений', () => {
 });
 
 describe('бюджет из корзин модели', () => {
+  it('размер не назван — берётся по бюджету: 1 500 ₽ → S, без суммы → M; названный размер важнее', async () => {
+    const small = await parser({ budget_kind: 'max', budget_range: 'b1500', budget_fine_b1500: 'f1500' }).parser.parse('учительнице до 1 500 ₽', realView, rules, now);
+    expect(small.wish.size).toBe('S');
+    expect(small.query.size).toBe('S');
+    const noBudget = await parser({}).parser.parse('что-нибудь', realView, rules, now);
+    expect(noBudget.wish.size).toBe('M');
+    const named = await parser({ budget_kind: 'max', budget_range: 'b1500', budget_fine_b1500: 'f1500', size: 'L' }).parser.parse('большой до 1 500 ₽', realView, rules, now);
+    expect(named.wish.size).toBe('L');
+  });
+
   it('«до 1 500 ₽» допускает шаг точности, но сохраняет названный предел', async () => {
     const { parser: p } = parser({ budget_kind: 'max', budget_range: 'b1500', budget_fine_b1500: 'f1500' });
     const parsed = await p.parse('нежное до 1 500 ₽', realView, rules, now);

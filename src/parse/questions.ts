@@ -21,6 +21,13 @@ const NOUL_THRESHOLD = 0.8;
 
 export type BudgetKind = 'none' | 'max' | 'min' | 'about';
 
+/** Размер, если покупатель его не назвал: по бюджету, чтобы букет помещался в названную сумму */
+export function sizeForBudget(budgetMaxKop: number): Size {
+  if (budgetMaxKop <= 250_000) return 'S';
+  if (budgetMaxKop >= 1_000_000) return 'L';
+  return 'M';
+}
+
 /** Шаг уточняющего бюджетного вопроса, рубли: названную сумму уточняем до 500 ₽. */
 export const BUDGET_STEP_RUB = 500;
 /** Выше этой суммы — одна открытая корзина: точность 500 ₽ нужна до неё. */
@@ -414,8 +421,7 @@ export function mapParseAnswers(
 ): MappedParameters {
   const recognized: string[] = [];
 
-  const sizeRaw = choice(answers, 'size', ['S', 'M', 'L']);
-  const size: Size = (sizeRaw as Size | null) ?? 'M';
+  const sizeRaw = choice(answers, 'size', ['S', 'M', 'L']) as Size | null;
   if (sizeRaw) recognized.push(`размер ${sizeRaw}`);
 
   const densityRaw = choice(answers, 'density', ['airy', 'compact']) as 'airy' | 'compact' | null;
@@ -497,6 +503,8 @@ export function mapParseAnswers(
           : `бюджет около ${budget.fromRub} ₽`,
     );
   }
+
+  const size: Size = sizeRaw ?? sizeForBudget(budget.budgetMaxKop);
 
   // Wish.exclude проверяет validateProposal целым словом по названию вида и цвету
   const exclude = [
