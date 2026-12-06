@@ -3,10 +3,13 @@ import { openDb, seedIfEmpty } from './db/db.js';
 import { loadRules, loadStockSeed } from './data/load.js';
 import { LiveYooKassaMcp, MockYooKassaMcp } from './mcp/yookassa.js';
 import { Guard } from './guard/guard.js';
-import { createBot, setCommands } from './bot/bot.js';
 import { OpenRouterDecisions } from './parse/decisions.js';
-import { ModelWishParser } from './parse/wish-parser.js';
+import { ModelWishParser, type WishParser } from './parse/wish-parser.js';
+import { RuleWishParser } from './parse/rule-parser.js';
 import { PaymentSync } from './orders/sync.js';
+import { BotRuntime } from './app/runtime.js';
+import { startCabinet } from './cabinet/server.js';
+import { ensureCabinetKey, getSetting, parseIds, upsertChat } from './settings/settings.js';
 
 const db = openDb(config.dbPath);
 const seed = loadStockSeed();
@@ -17,37 +20,56 @@ const mcp = config.mcpMode === 'live' ? new LiveYooKassaMcp(db, config.mcpUrl, c
 const guard = new Guard(db, mcp);
 console.log(`MCP ЮKassa: ${mcp.mode === 'live' ? 'боевой режим, ' + config.mcpUrl : 'имитация платежей'}`);
 
-const decisions = config.openrouterKey
-  ? new OpenRouterDecisions({
-      apiKey: config.openrouterKey,
-      decisionModel: config.decisionModel,
-      baseUrl: config.openrouterBaseUrl,
-    })
-  : undefined;
-const wishParser = decisions ? new ModelWishParser(decisions) : undefined;
-console.log(
-  `Разбор пожелания: ${decisions ? `${config.decisionModel} через OpenRouter Decisions` : 'нет OPENROUTER_API_KEY'}`,
+const useJev = config.wishParser === 'jev' && !!config.openrouterKey;
+const wishParser: WishParser = useJev
+  ? new ModelWishParser(
+      new OpenRouterDecisions({ apiKey: config.openrouterKey, decisionModel: config.decisionModel, baseUrl: config.openrouterBaseUrl }),
+    )
+  : new RuleWishParser();
+console.log(`Разбор пожелания: ${useJev ? `${config.decisionModel} через OpenRouter Decisions` : 'правила, без внешней модели'}`);
+
+// Настройки из кабинета важнее .env: владелец меняет их без перезапуска
+const savedAdmins = getSetting(db, 'admin_ids');
+const savedFlorist = getSetting(db, 'florist_chat_id');
+const roles = {
+  adminIds: savedAdmins !== undefined ? parseIds(savedAdmins) : config.adminIds,
+  floristChatId: savedFlorist !== undefined ? (savedFlorist ? Number(savedFlorist) : undefined) : config.floristChatId,
+};
+
+const cabinetKey = ensureCabinetKey(db);
+const cabinetUrl = `http://${config.cabinetHost === '0.0.0.0' ? 'localhost' : config.cabinetHost}:${config.cabinetPort}`;
+const cabinetLink = () => `${cabinetUrl}/login?key=${cabinetKey}`;
+
+const runtime = new BotRuntime({
+  db,
+  rules,
+  guard,
+  wishParser,
+  roles,
+  previewBaseUrl: config.previewBaseUrl,
+  onChat: (chat, member) => upsertChat(db, chat, member),
+  cabinetLink,
+});
+
+startCabinet(
+  { db, rules, runtime, key: cabinetKey, envToken: config.botToken, parserName: useJev ? 'jev' : 'rules', mcpMode: mcp.mode },
+  config.cabinetPort,
+  config.cabinetHost,
 );
+console.log(`Кабинет мастерской: ${cabinetLink()}`);
 
-if (!config.botToken) {
-  console.error('Нет TELEGRAM_BOT_TOKEN в .env: создайте бота в @BotFather и вставьте токен.');
-  process.exit(1);
+new PaymentSync(db, guard, runtime.syncEvents).start(config.paymentPollMs);
+
+const token = getSetting(db, 'bot_token') || config.botToken;
+if (token) {
+  const status = await runtime.start(token);
+  if (status.state === 'error') console.error(status.error);
+} else {
+  console.log('Токена бота нет: откройте кабинет и вставьте токен от @BotFather.');
 }
-if (!wishParser) {
-  console.error('Нет OPENROUTER_API_KEY: бот не сможет разбирать пожелания. Ключ: secret-tool lookup provider openrouter.');
-  process.exit(1);
-}
 
-const roles = { adminIds: config.adminIds, floristChatId: config.floristChatId };
-const { bot, events } = createBot(config.botToken, { db, rules, guard, wishParser, roles, previewBaseUrl: config.previewBaseUrl });
-new PaymentSync(db, guard, events).start(config.paymentPollMs);
-await setCommands(bot, roles).catch((e) => console.error('setMyCommands:', (e as Error).message));
-
-const stop = () => bot.stop();
+const stop = () => {
+  void runtime.stop().finally(() => process.exit(0));
+};
 process.once('SIGINT', stop);
 process.once('SIGTERM', stop);
-
-await bot.start({
-  drop_pending_updates: true,
-  onStart: (me) => console.log(`Бот @${me.username} запущен. Владельцы: ${roles.adminIds.join(', ') || 'не заданы'}, чат флористов: ${roles.floristChatId ?? 'не задан'}`),
-});

@@ -36,6 +36,10 @@ export interface AppDeps {
   wishParser: WishParser;
   roles: RoleConfig;
   previewBaseUrl: string;
+  /** Бот увидел группу или его убрали из неё: кабинет показывает список групп */
+  onChat?: (chat: { id: number; title: string; type: string }, member: boolean) => void;
+  /** Ссылка входа в кабинет мастерской для команды /admin */
+  cabinetLink?: () => string;
 }
 
 const HTML = { parse_mode: 'HTML' as const, link_preview_options: { is_disabled: true } };
@@ -52,6 +56,17 @@ export function createBot(token: string, deps: AppDeps): { bot: Bot; events: Syn
   const busy = new Set<number>();
 
   const actor = (ctx: Context) => `tg:${ctx.from?.id ?? '?'}`;
+
+  // Запоминаем группы до всех обработчиков: из них владелец выбирает чат флористов в кабинете
+  bot.use(async (ctx, next) => {
+    const chat = ctx.chat;
+    if (deps.onChat && chat && (chat.type === 'group' || chat.type === 'supergroup')) {
+      const status = ctx.myChatMember?.new_chat_member.status;
+      const member = status ? !['left', 'kicked'].includes(status) : true;
+      deps.onChat({ id: chat.id, title: chat.title, type: chat.type }, member);
+    }
+    await next();
+  });
 
   // Карточка уходит фотографией: PNG рисует сервер ровно по строкам предложения
   async function sendProposals(ctx: Context, wishId: number, proposals: PricedProposal[], scene: RenderOptions) {
@@ -185,7 +200,9 @@ export function createBot(token: string, deps: AppDeps): { bot: Bot; events: Syn
     if (role === 'florist') return ctx.reply('Я буду присылать сюда задания по оплаченным заказам. Команды: /stock — остатки, /sold L09 2 — продано на кассе.');
     const kb = new InlineKeyboard();
     EXAMPLES.forEach((e, i) => kb.text(e.label, `ex:${i}`).row());
-    const ownerHint = isOwner(ctx, roles) ? '\n\nВы владелец: /stock, /orders, /log, /rules, а файл CSV с остатками можно просто прислать.' : '';
+    const ownerHint = isOwner(ctx, roles)
+      ? '\n\nВы владелец: /admin — кабинет мастерской в браузере, /stock, /orders, /log, /rules, а файл CSV с остатками можно просто прислать.'
+      : '';
     await ctx.reply(
       `Здравствуйте! Я соберу букет из того, что есть в мастерской прямо сейчас.\nНапишите, для кого, какое настроение, бюджет и к какому времени. Например:${ownerHint}`,
       { reply_markup: kb },
@@ -199,6 +216,14 @@ export function createBot(token: string, deps: AppDeps): { bot: Bot; events: Syn
         ? `Ваш Telegram id: ${ctx.from?.id}\nЕго вписывают в ADMIN_TG_IDS, чтобы стать владельцем.`
         : `Id этого чата: ${ctx.chat.id}\nЕго вписывают в FLORIST_CHAT_ID, чтобы чат стал чатом флористов.`,
     );
+  });
+
+  bot.command('admin', async (ctx) => {
+    if (ctx.chat.type !== 'private' || !isOwner(ctx, roles)) return ctx.reply('Эта команда для владельца, в личном чате.');
+    if (!deps.cabinetLink) return ctx.reply('Кабинет не запущен.');
+    await ctx.reply(`Кабинет мастерской: ${deps.cabinetLink()}\nСсылка открывается на компьютере, где запущен бот. Никому её не пересылайте.`, {
+      link_preview_options: { is_disabled: true },
+    });
   });
 
   bot.command('help', (ctx) => ctx.reply('Напишите пожелание обычным текстом: повод, настроение, бюджет, срок, без чего. Я предложу три букета из сегодняшних остатков.'));
@@ -444,6 +469,7 @@ export async function setCommands(bot: Bot, roles: RoleConfig) {
       .setMyCommands(
         [
           { command: 'start', description: 'Собрать букет' },
+          { command: 'admin', description: 'Кабинет мастерской' },
           { command: 'stock', description: 'Остатки' },
           { command: 'orders', description: 'Заказы за сутки' },
           { command: 'log', description: 'Журнал вызовов MCP' },

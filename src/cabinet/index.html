@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Кабинет мастерской · Последний букет</title>
+<style>
+  :root {
+    --bg: #f7f4ef; --card: #fff; --ink: #24312a; --muted: #6f7a72; --line: #e6e0d6;
+    --green: #3f6b4f; --green-soft: #e3eee6; --rose: #c2577a; --rose-soft: #f8e6ec;
+    --amber: #b7791f; --amber-soft: #fbf0dc; --red: #b4413a; --red-soft: #f8e3e1;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { background: var(--card); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5; }
+  .bar { max-width: 1180px; margin: 0 auto; padding: 14px 20px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .logo { font-weight: 700; font-size: 17px; display: flex; align-items: center; gap: 8px; }
+  .logo small { font-weight: 500; color: var(--muted); font-size: 13px; }
+  nav { display: flex; gap: 4px; margin-left: auto; flex-wrap: wrap; }
+  nav button { border: 0; background: none; padding: 8px 12px; border-radius: 10px; font: inherit; color: var(--muted); cursor: pointer; }
+  nav button.on { background: var(--green-soft); color: var(--green); font-weight: 600; }
+  main { max-width: 1180px; margin: 0 auto; padding: 20px; }
+  h2 { font-size: 18px; margin: 0 0 12px; }
+  h3 { font-size: 15px; margin: 0 0 10px; }
+  .grid { display: grid; gap: 14px; }
+  .kpis { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+  .two { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+  .kpi .v { font-size: 26px; font-weight: 700; margin-top: 2px; }
+  .kpi .l { color: var(--muted); font-size: 13px; }
+  .kpi .s { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .kpi.good .v { color: var(--green); }
+  .kpi.warn .v { color: var(--amber); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th { text-align: left; color: var(--muted); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(0,0,0,.12); vertical-align: -1px; margin-right: 6px; }
+  .pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .p-green { background: var(--green-soft); color: var(--green); }
+  .p-rose { background: var(--rose-soft); color: var(--rose); }
+  .p-amber { background: var(--amber-soft); color: var(--amber); }
+  .p-red { background: var(--red-soft); color: var(--red); }
+  .p-gray { background: #eee; color: #666; }
+  .muted { color: var(--muted); }
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-bottom: 18px; }
+  .step { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); cursor: pointer; }
+  .step .ic { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; flex: none; background: var(--amber-soft); color: var(--amber); }
+  .step.done .ic { background: var(--green-soft); color: var(--green); }
+  .step b { display: block; font-size: 14px; }
+  .step span { font-size: 12px; color: var(--muted); }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 0 0 6px; }
+  input[type=text], input[type=password], select, textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font: inherit; background: #fff; color: var(--ink); }
+  textarea { min-height: 140px; font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .row > input, .row > select { flex: 1; min-width: 200px; }
+  button.btn { border: 0; background: var(--green); color: #fff; padding: 10px 16px; border-radius: 10px; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  button.btn.ghost { background: var(--green-soft); color: var(--green); }
+  button.btn:disabled { opacity: .5; cursor: default; }
+  a.btn { display: inline-block; text-decoration: none; background: var(--green-soft); color: var(--green); padding: 10px 16px; border-radius: 10px; font-weight: 600; }
+  .msg { margin-top: 10px; font-size: 14px; }
+  .msg.ok { color: var(--green); } .msg.err { color: var(--red); }
+  .hint { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .hint ol { margin: 6px 0 0; padding-left: 18px; }
+  .chart svg { width: 100%; height: auto; display: block; }
+  .tab { display: none; } .tab.on { display: block; }
+  .login { max-width: 460px; margin: 12vh auto; text-align: center; }
+  .scroll { overflow-x: auto; }
+  .diff td.from { color: var(--muted); text-decoration: line-through; }
+  .live { font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .live i { width: 8px; height: 8px; border-radius: 50%; background: var(--green); display: inline-block; animation: pulse 2s infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
+  .flash { animation: flash 1.6s ease-out; }
+  @keyframes flash { from { background: var(--rose-soft); } to { background: transparent; } }
+</style>
+</head>
+<body>
+<div id="login" class="login card" hidden>
+  <div style="font-size:40px">🌷</div>
+  <h2>Кабинет мастерской</h2>
+  <p class="muted">Откройте ссылку входа: её печатает консоль при запуске бота, а владелец получает её командой <b>/admin</b> в Telegram.</p>
+</div>
+
+<div id="app" hidden>
+<header><div class="bar">
+  <div class="logo">💐 <span id="shopName">Мастерская</span> <small>· Последний букет</small></div>
+  <div class="live"><i></i><span id="botLine">…</span></div>
+  <nav id="nav">
+    <button data-tab="dash" class="on">Дашборд</button>
+    <button data-tab="stock">Остатки</button>
+    <button data-tab="orders">Заказы</button>
+    <button data-tab="mcp">Оплаты · MCP</button>
+    <button data-tab="settings">Подключение</button>
+  </nav>
+</div></header>
+
+<main>
+  <div class="steps" id="steps"></div>
+
+  <section class="tab on" id="tab-dash">
+    <div class="grid kpis" id="kpis"></div>
+    <div class="grid two" style="margin-top:14px">
+      <div class="card chart"><h3>Выручка через бота за 7 дней</h3><div id="chartRevenue"></div></div>
+      <div class="card chart"><h3>Возраст стеблей на складе</h3><div id="chartAge"></div></div>
+    </div>
+    <div class="grid two" style="margin-top:14px">
+      <div class="card"><h3>Под угрозой списания</h3><div class="scroll"><table id="riskTable"></table></div></div>
+      <div class="card"><h3>Последние заказы</h3><div class="scroll"><table id="lastOrders"></table></div></div>
+    </div>
+  </section>
+
+  <section class="tab" id="tab-stock">
+    <div class="grid two">
+      <div class="card">
+        <h3>Загрузить остатки</h3>
+        <label>Файл CSV: колонки «партия» и «количество», разделитель «;» или «,»</label>
+        <div class="row"><input type="file" id="csvFile" accept=".csv,text/csv"><a class="btn" href="/stock.csv">Скачать текущие</a></div>
+        <label style="margin-top:12px">…или вставьте таблицу текстом</label>
+        <textarea id="csvText" placeholder="партия;количество&#10;L01;12&#10;L09;1"></textarea>
+        <div class="row" style="margin-top:10px">
+          <button class="btn ghost" id="csvPreview">Показать изменения</button>
+          <button class="btn" id="csvApply" disabled>Применить</button>
+        </div>
+        <div id="csvResult"></div>
+        <div class="hint">Удобный путь: скачать текущие остатки, поправить количества в Excel или Google Таблице и загрузить обратно. Бот сразу собирает букеты из новых остатков.</div>
+      </div>
+      <div class="card">
+        <h3>Сводка</h3>
+        <div id="stockSummary"></div>
+      </div>
+    </div>
+    <div class="card" style="margin-top:14px"><div class="scroll"><table id="stockTable"></table></div></div>
+  </section>
+
+  <section class="tab" id="tab-orders">
+    <div class="card"><div class="scroll"><table id="ordersTable"></table></div></div>
+  </section>
+
+  <section class="tab" id="tab-mcp">
+    <div class="card">
+      <h3>Журнал вызовов MCP ЮKassa</h3>
+      <p class="muted" style="margin-top:0">Каждый платёж создаётся и проверяется только через MCP-сервер ЮKassa: <code>create_payment</code>, опрос <code>get_payment</code>, сверка <code>get_payments</code>.</p>
+      <div class="scroll"><table id="mcpTable"></table></div>
+    </div>
+  </section>
+
+  <section class="tab" id="tab-settings">
+    <div class="grid two">
+      <div class="card" id="cardBot">
+        <h3>1. Бот в Telegram</h3>
+        <div id="botStatus" class="muted"></div>
+        <label style="margin-top:12px">Токен бота от @BotFather</label>
+        <div class="row"><input type="password" id="token" placeholder="123456789:AA…" autocomplete="off"><button class="btn" id="saveToken">Подключить</button></div>
+        <div id="tokenMsg"></div>
+        <div class="hint">Где взять: <ol><li>Откройте @BotFather в Telegram, команда /newbot.</li><li>Придумайте имя и адрес бота.</li><li>Скопируйте токен сюда — бот запустится сразу.</li></ol></div>
+      </div>
+      <div class="card" id="cardGroup">
+        <h3>2. Чат флористов</h3>
+        <label>Группа, куда приходят задания по оплаченным заказам</label>
+        <div class="row"><select id="group"></select><button class="btn" id="saveGroup">Сохранить</button></div>
+        <div id="groupMsg"></div>
+        <div class="hint">Как подключить: <ol><li>Добавьте бота в группу флористов.</li><li>Напишите в группе любое сообщение или /start.</li><li>Группа появится в списке — выберите её.</li></ol></div>
+      </div>
+      <div class="card" id="cardAdmins">
+        <h3>3. Владельцы</h3>
+        <label>Telegram id через запятую — им доступны команды владельца и уведомления об оплатах</label>
+        <div class="row"><input type="text" id="admins" placeholder="250749705"><button class="btn" id="saveAdmins">Сохранить</button></div>
+        <div id="adminsMsg"></div>
+        <div class="hint">Свой id можно узнать, написав боту /id.</div>
+      </div>
+      <div class="card">
+        <h3>Мастерская</h3>
+        <label>Название в кабинете</label>
+        <div class="row"><input type="text" id="shop"><button class="btn" id="saveShop">Сохранить</button></div>
+        <div id="shopMsg"></div>
+        <div class="hint" id="techLine"></div>
+      </div>
+    </div>
+  </section>
+</main>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const rub = (kop) => (Math.round(kop / 100)).toLocaleString('ru-RU') + ' ₽';
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const time = (iso) => new Date(iso).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+const STATUS = {
+  awaiting_payment: ['ждёт оплату', 'p-amber'], paid: ['оплачен', 'p-green'], assembling: ['собирается', 'p-green'],
+  photo_sent: ['фото отправлено', 'p-rose'], ready: ['готов', 'p-green'], expired: ['резерв истёк', 'p-gray'],
+  canceled: ['отменён', 'p-gray'], refund_wait: ['нужен возврат', 'p-red'],
+};
+const pill = (s) => { const [t, c] = STATUS[s] ?? [s, 'p-gray']; return `<span class="pill ${c}">${t}</span>`; };
+
+async function api(path, data) {
+  const res = await fetch(path, data === undefined ? {} : {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Cabinet': '1' }, body: JSON.stringify(data),
+  });
+  const out = await res.json().catch(() => ({}));
+  if (res.status === 401) { showLogin(); throw new Error(out.error); }
+  if (!res.ok) throw new Error(out.error || res.statusText);
+  return out;
+}
+const say = (el, text, ok = true) => { $(el).innerHTML = `<div class="msg ${ok ? 'ok' : 'err'}">${esc(text)}</div>`; };
+
+function showLogin() { $('login').hidden = false; $('app').hidden = true; }
+
+document.querySelectorAll('#nav button').forEach((b) => b.onclick = () => openTab(b.dataset.tab));
+function openTab(tab) {
+  document.querySelectorAll('#nav button').forEach((x) => x.classList.toggle('on', x.dataset.tab === tab));
+  document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x.id === 'tab-' + tab));
+}
+
+function bars(data, valueOf, labelOf, fmt, color) {
+  const W = 520, H = 200, pad = 28, n = data.length, max = Math.max(1, ...data.map(valueOf));
+  const bw = (W - pad * 2) / n;
+  const items = data.map((d, i) => {
+    const v = valueOf(d), h = Math.round((H - 60) * v / max), x = pad + i * bw + bw * 0.15, y = H - 30 - h;
+    return `<rect x="${x}" y="${y}" width="${bw * 0.7}" height="${Math.max(h, 1)}" rx="6" fill="${color}"/>
+      <text x="${x + bw * 0.35}" y="${y - 6}" text-anchor="middle" font-size="12" fill="#24312a">${v ? fmt(v) : ''}</text>
+      <text x="${x + bw * 0.35}" y="${H - 10}" text-anchor="middle" font-size="12" fill="#6f7a72">${esc(labelOf(d))}</text>`;
+  }).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" role="img">${items}<line x1="${pad}" x2="${W - pad}" y1="${H - 30}" y2="${H - 30}" stroke="#e6e0d6"/></svg>`;
+}
+
+let seenOrders = null;
+let first = true;
+
+function render(s) {
+  $('login').hidden = true; $('app').hidden = false;
+  const d = s.dashboard, t = d.today;
+  $('shopName').textContent = s.shopName;
+  if (document.activeElement !== $('shop')) $('shop').value = s.shopName;
+  const b = s.bot;
+  $('botLine').textContent = b.state === 'running' ? `@${b.username} работает` : b.state === 'error' ? 'бот: ошибка' : b.state === 'starting' ? 'бот запускается…' : 'бот не подключён';
+  $('botStatus').innerHTML = b.state === 'running'
+    ? `<span class="pill p-green">работает</span> <a href="https://t.me/${esc(b.username)}" target="_blank">@${esc(b.username)}</a> · токен ${esc(b.token)} (${esc(b.tokenSource)})`
+    : b.state === 'error' ? `<span class="pill p-red">ошибка</span> ${esc(b.error)}` : '<span class="pill p-amber">не подключён</span>';
+
+  const groupOk = !!s.roles.floristChatId;
+  const steps = [
+    ['Бот в Telegram', b.state === 'running' ? '@' + b.username : 'вставьте токен', b.state === 'running', 'settings'],
+    ['Чат флористов', groupOk ? (s.groups.find((g) => g.id === s.roles.floristChatId)?.title ?? 'id ' + s.roles.floristChatId) : 'выберите группу', groupOk, 'settings'],
+    ['Владельцы', s.roles.adminIds.length ? s.roles.adminIds.length + ' чел.' : 'добавьте свой id', s.roles.adminIds.length > 0, 'settings'],
+    ['Остатки', s.stockLoaded ? d.stock.reduce((n, x) => n + x.qty, 0) + ' стеблей' : 'загрузите CSV', s.stockLoaded, 'stock'],
+  ];
+  $('steps').innerHTML = steps.map(([title, sub, done, tab], i) =>
+    `<div class="step ${done ? 'done' : ''}" data-tab="${tab}"><div class="ic">${done ? '✓' : i + 1}</div><div><b>${title}</b><span>${esc(sub)}</span></div></div>`).join('');
+  $('steps').querySelectorAll('.step').forEach((el) => el.onclick = () => openTab(el.dataset.tab));
+
+  $('kpis').innerHTML = [
+    ['Выручка сегодня', rub(t.revenueKop), `${t.paidOrders} оплачено · средний чек ${rub(t.avgCheckKop)}`, 'good'],
+    ['Спасено от списания', `${t.rescuedStems} шт.`, `закупка ${rub(t.rescuedCostKop)} · стебли старше 3 дней`, 'good'],
+    ['Под угрозой списания', `${d.atRisk.stems} шт.`, `закупка ${rub(d.atRisk.costKop)} · ${d.atRisk.lots} партий`, d.atRisk.stems ? 'warn' : ''],
+    ['Воронка сегодня', `${t.wishes} → ${t.ordersCreated} → ${t.paidOrders}`, 'пожелания → «Беру» → оплата', ''],
+    ['Продано ботом', `${t.stemsSold} стеблей`, 'списано со склада после оплаты', ''],
+  ].map(([l, v, sub, cls]) => `<div class="card kpi ${cls}"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${sub}</div></div>`).join('');
+
+  $('chartRevenue').innerHTML = bars(d.revenueByDay, (x) => Math.round(x.revenueKop / 100), (x) => x.day.slice(8, 10) + '.' + x.day.slice(5, 7), (v) => v.toLocaleString('ru-RU'), '#3f6b4f');
+  $('chartAge').innerHTML = bars(d.ageBuckets, (x) => x.stems, (x) => x.label, (v) => v, '#c2577a');
+
+  const risky = d.stock.filter((x) => x.atRisk).sort((a, b) => a.vaseDaysLeft - b.vaseDaysLeft);
+  $('riskTable').innerHTML = risky.length
+    ? '<tr><th>Партия</th><th class="num">Свободно</th><th class="num">В вазе ещё</th></tr>' + risky.map((x) =>
+      `<tr><td><span class="dot" style="background:${esc(x.hex)}"></span>${esc(x.species)}, ${esc(x.color)} <span class="muted">${x.id}</span></td><td class="num">${x.free}</td><td class="num">${x.vaseDaysLeft} дн.</td></tr>`).join('')
+    : '<tr><td class="muted">Всё свежее</td></tr>';
+
+  const orderRow = (o, full) => `<tr data-code="${esc(o.code)}"><td><b>${esc(o.code)}</b></td><td>${time(o.createdAt)}</td>${full ? `<td>${esc(o.customer)}</td>` : ''}<td>${esc(o.bouquet)}</td><td class="num">${rub(o.priceKop)}</td><td>${pill(o.status)}</td>${full ? `<td class="muted" style="font-size:12px">${esc(o.paymentId ?? '—')}</td>` : ''}</tr>`;
+  $('lastOrders').innerHTML = d.orders.length
+    ? '<tr><th>Заказ</th><th>Когда</th><th>Букет</th><th class="num">Сумма</th><th>Статус</th></tr>' + d.orders.slice(0, 6).map((o) => orderRow(o, false)).join('')
+    : '<tr><td class="muted">Заказов пока нет — напишите боту пожелание</td></tr>';
+  $('ordersTable').innerHTML = '<tr><th>Заказ</th><th>Когда</th><th>Покупатель</th><th>Букет</th><th class="num">Сумма</th><th>Статус</th><th>Платёж ЮKassa</th></tr>' +
+    (d.orders.map((o) => orderRow(o, true)).join('') || '<tr><td colspan="7" class="muted">Заказов пока нет</td></tr>');
+
+  // Подсвечиваем заказы, у которых сменился статус с прошлого опроса
+  const now = Object.fromEntries(d.orders.map((o) => [o.code, o.status]));
+  if (seenOrders) document.querySelectorAll('tr[data-code]').forEach((tr) => {
+    if (seenOrders[tr.dataset.code] !== now[tr.dataset.code]) tr.classList.add('flash');
+  });
+  seenOrders = now;
+
+  $('stockTable').innerHTML = '<tr><th>Партия</th><th>Вид и цвет</th><th class="num">Всего</th><th class="num">В резерве</th><th class="num">Свободно</th><th class="num">Возраст</th><th class="num">В вазе ещё</th><th class="num">Закупка</th></tr>' +
+    d.stock.map((x) => `<tr><td>${x.id}</td><td><span class="dot" style="background:${esc(x.hex)}"></span>${esc(x.species)}, ${esc(x.color)} ${x.atRisk ? '<span class="pill p-amber">продать сегодня</span>' : ''}</td><td class="num">${x.qty}</td><td class="num">${x.reserved || ''}</td><td class="num">${x.free}</td><td class="num">${x.ageDays} дн.</td><td class="num">${x.vaseDaysLeft} дн.</td><td class="num">${rub(x.costKop)}</td></tr>`).join('');
+  const totalStems = d.stock.reduce((n, x) => n + x.qty, 0), totalCost = d.stock.reduce((n, x) => n + x.qty * x.costKop, 0);
+  $('stockSummary').innerHTML = `<div class="grid kpis"><div class="kpi"><div class="l">Стеблей</div><div class="v">${totalStems}</div></div><div class="kpi"><div class="l">Партий</div><div class="v">${d.stock.length}</div></div><div class="kpi"><div class="l">По закупке</div><div class="v">${rub(totalCost)}</div></div><div class="kpi warn"><div class="l">Продать сегодня</div><div class="v">${d.atRisk.stems}</div></div></div>`;
+
+  $('mcpTable').innerHTML = '<tr><th>Время</th><th>Инструмент</th><th>Результат</th><th class="num">мс</th><th>Кто</th></tr>' +
+    (d.mcp.map((m) => `<tr><td>${time(m.at)}</td><td><code>${esc(m.tool)}</code></td><td>${m.ok ? '' : '<span class="pill p-red">ошибка</span> '}${esc(m.summary)}</td><td class="num">${m.ms}</td><td class="muted">${esc(m.actor)}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Вызовов пока нет</td></tr>');
+
+  const sel = $('group');
+  if (document.activeElement !== sel) {
+    const opts = ['<option value="">— не выбрана —</option>', ...s.groups.map((g) => `<option value="${g.id}">${esc(g.title)}${g.member ? '' : ' (бота убрали)'}</option>`)];
+    if (s.roles.floristChatId && !s.groups.some((g) => g.id === s.roles.floristChatId)) opts.push(`<option value="${s.roles.floristChatId}">id ${s.roles.floristChatId}</option>`);
+    sel.innerHTML = opts.join('');
+    sel.value = s.roles.floristChatId ?? '';
+  }
+  if (document.activeElement !== $('admins')) $('admins').value = s.roles.adminIds.join(', ');
+  $('techLine').innerHTML = `Разбор пожеланий: ${esc(s.parser === 'jev' ? 'модель Jev через OpenRouter' : 'правила (без внешней модели)')} · MCP ЮKassa: ${s.mcpMode === 'live' ? 'боевой режим' : 'имитация'}`;
+
+  if (first) { first = false; if (b.state !== 'running') openTab('settings'); }
+}
+
+async function refresh() {
+  try { render(await api('/api/state')); } catch (e) { console.warn(e); }
+}
+
+$('saveToken').onclick = async () => {
+  const btn = $('saveToken'); btn.disabled = true; say('tokenMsg', 'Проверяю токен в Telegram…');
+  try { const r = await api('/api/bot', { token: $('token').value }); $('token').value = ''; say('tokenMsg', `Бот @${r.username} подключён и запущен`); }
+  catch (e) { say('tokenMsg', e.message, false); }
+  btn.disabled = false; refresh();
+};
+$('saveGroup').onclick = async () => {
+  try { const r = await api('/api/florist', { chatId: $('group').value || null }); say('groupMsg', $('group').value ? (r.notified ? 'Сохранено. В группу ушло приветствие от бота.' : 'Сохранено, но бот не смог написать в группу — проверьте, что он в ней состоит.') : 'Чат флористов отключён', r.notified || !$('group').value); }
+  catch (e) { say('groupMsg', e.message, false); }
+  refresh();
+};
+$('saveAdmins').onclick = async () => {
+  try { const r = await api('/api/admins', { ids: $('admins').value }); say('adminsMsg', `Владельцы: ${r.adminIds.join(', ') || 'нет'}`); }
+  catch (e) { say('adminsMsg', e.message, false); }
+  refresh();
+};
+$('saveShop').onclick = async () => {
+  try { await api('/api/shop', { name: $('shop').value }); say('shopMsg', 'Сохранено'); } catch (e) { say('shopMsg', e.message, false); }
+  refresh();
+};
+
+$('csvFile').onchange = async (e) => { const f = e.target.files[0]; if (f) { $('csvText').value = await f.text(); $('csvPreview').click(); } };
+$('csvPreview').onclick = async () => {
+  try {
+    const r = await api('/api/stock/preview', { csv: $('csvText').value });
+    const rows = r.changes.map((c) => `<tr><td>${esc(c.lotId)}</td><td>${esc(c.label)}</td><td class="num from">${c.from}</td><td class="num"><b>${c.to}</b></td></tr>`).join('');
+    $('csvResult').innerHTML = (r.errors.length ? `<div class="msg err">${r.errors.map(esc).join('<br>')}</div>` : '') +
+      (rows ? `<table class="diff" style="margin-top:10px"><tr><th>Партия</th><th></th><th class="num">Было</th><th class="num">Станет</th></tr>${rows}</table>` : '<div class="msg">Изменений нет</div>');
+    $('csvApply').disabled = !r.changes.length || r.errors.length > 0;
+  } catch (e) { say('csvResult', e.message, false); }
+};
+$('csvApply').onclick = async () => {
+  try { const r = await api('/api/stock/apply', { csv: $('csvText').value }); say('csvResult', `Применено изменений: ${r.changes.length}`); $('csvApply').disabled = true; }
+  catch (e) { say('csvResult', e.message, false); }
+  refresh();
+};
+
+refresh();
+setInterval(refresh, 4000);
+</script>
+</body>
+</html>
