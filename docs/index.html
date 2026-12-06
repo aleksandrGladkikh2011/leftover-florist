@@ -52,6 +52,8 @@ nav.top .in { display: flex; align-items: center; justify-content: space-between
 .links a { text-decoration: none; color: var(--muted); }
 .links a:hover { color: var(--ink); }
 @media (max-width: 760px) { .links { display: none; } }
+nav.top .cta-row { gap: 8px; }
+nav.top .btn { padding: 8px 14px; font-size: 14px; }
 
 .hero { padding-block: 36px 72px; }
 .hero .in { display: grid; grid-template-columns: 1.05fr 1fr; gap: 48px; align-items: center; }
@@ -190,7 +192,7 @@ footer .in { display: flex; flex-direction: column; gap: 6px; }
       <a href="#connect">Подключение</a>
       <a href="guide.html">Инструкция</a>
     </div>
-    <a class="btn btn-ghost" href="http://localhost:3000/">Подключить мастерскую</a>
+    <div class="cta-row"><a class="btn btn-ghost" href="http://127.0.0.1:3001/">Войти в кабинет</a><a class="btn btn-ghost" href="http://localhost:3000/">Подключить мастерскую</a></div>
   </div>
 </nav>
 
@@ -356,8 +358,8 @@ footer .in { display: flex; flex-direction: column; gap: 6px; }
       <span class="eyebrow">Подключение</span>
       <h2 id="connect-h">Назовите мастерскую — кабинет готов</h2>
       <p>Кабинет создаётся сразу, с демо-складом, чтобы бот работал с первой минуты. Дальше пять шагов, и всё в кабинете.</p>
-      <div class="cta-row"><a class="btn btn-main" href="http://localhost:3000/">Подключить мастерскую</a><a class="btn btn-ghost" href="guide.html">Пошаговая инструкция</a></div>
-      <p class="note">На хакатоне сервис подключения работает на ноутбуке команды, поэтому кнопка ведёт на <code>localhost:3000</code>. В продукте это облачный адрес.</p>
+      <div class="cta-row"><a class="btn btn-main" href="http://localhost:3000/">Подключить мастерскую</a><a class="btn btn-ghost" href="http://127.0.0.1:3001/">Войти в кабинет</a><a class="btn btn-ghost" href="guide.html">Пошаговая инструкция</a></div>
+      <p class="note">На хакатоне сервис подключения и кабинеты работают на ноутбуке команды, поэтому кнопки ведут на <code>localhost:3000</code> и <code>127.0.0.1:3001</code> и открываются только на нём. В первый раз кабинет попросит ссылку входа: её присылает бот по команде <code>/admin</code>. В продукте это облачный адрес.</p>
     </div>
     <ol class="connect">
       <li><div><h3>Назовите мастерскую</h3><p>Кнопка «Подключить мастерскую» → название → «Создать кабинет». Поднимается отдельная мастерская: своя база, свой бот, свой кабинет.</p></div></li>
