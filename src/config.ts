@@ -13,7 +13,8 @@ const schema = z.object({
   TELEGRAM_BOT_TOKEN: z.string().default(''),
   YOOKASSA_MCP_URL: z.string().url().default('https://mcp.yookassa.ru/hackathon'),
   YOOKASSA_MCP_TOKEN: z.string().default(''),
-  MCP_MODE: z.enum(['live', 'mock']).optional(),
+  // Пустая строка из .env («MCP_MODE=» в скопированном .env.example) — то же, что не задано
+  MCP_MODE: z.enum(['', 'live', 'mock']).optional().transform((v) => v || undefined),
   ANTHROPIC_API_KEY: z.string().default(''),
   ANTHROPIC_MODEL: z.string().default('claude-sonnet-5-5'),
   LLM_BASE_URL: z.string().default(''),
@@ -22,7 +23,7 @@ const schema = z.object({
   OPENROUTER_API_KEY: z.string().default(''),
   OPENROUTER_BASE_URL: z.string().default('https://openrouter.ai'),
   OPENROUTER_DECISION_MODEL: z.string().default('~typesafe/jev-latest'),
-  WISH_PARSER: z.enum(['jev', 'rules']).optional(),
+  WISH_PARSER: z.enum(['', 'jev', 'rules']).optional().transform((v) => v || undefined),
   CONNECT_PORT: z.coerce.number().default(3000),
   CABINET_PORT: z.coerce.number().default(3001),
   SHOPS_DIR: z.string().default('./shops'),
