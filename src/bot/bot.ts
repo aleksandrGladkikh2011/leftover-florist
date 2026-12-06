@@ -6,6 +6,7 @@ import { findSubstitutes } from '../composer/composer.js';
 import { composeFromStock } from '../engine/compose.js';
 import { renderBouquetPng, type RenderOptions } from '../engine/render.js';
 import { WishParseError, type WishParser } from '../parse/wish-parser.js';
+import type { ActiveFilters } from '../parse/refine.js';
 import { adjustLot, getLots, getSpecies, reservedMap, stockView } from '../db/stock.js';
 import { Guard, GuardError } from '../guard/guard.js';
 import { McpToolError } from '../mcp/yookassa.js';
@@ -19,6 +20,7 @@ import {
   saveWish,
   setOrderStatus,
   setProposalStatus,
+  supersedeProposals,
   type OrderRow,
 } from '../orders/orders.js';
 import type { SyncEvents } from '../orders/sync.js';
@@ -45,17 +47,25 @@ const EXAMPLES = [
   { label: '💌 Свидание · романтично · 3 500 ₽', text: 'На свидание сегодня вечером, романтично, до 3 500 ₽' },
 ];
 
+/** Активный диалог подбора: с какими фильтрами живёт текущая подборка и чьи карточки на экране. */
+interface Dialogue {
+  wishId: number;
+  filters: ActiveFilters;
+}
+
 export function createBot(token: string, deps: AppDeps): { bot: Bot; events: SyncEvents } {
   const { db, rules, guard, wishParser, roles } = deps;
   const bot = new Bot(token);
   const pendingImports = new Map<number, ImportPlan>();
   const busy = new Set<number>();
+  // Состояние диалога живёт в памяти: после перезапуска текст покупателя разбирается заново
+  const dialogues = new Map<number, Dialogue>();
 
   const actor = (ctx: Context) => `tg:${ctx.from?.id ?? '?'}`;
 
   // Карточка уходит фотографией: PNG рисует сервер ровно по строкам предложения
   async function sendProposals(ctx: Context, wishId: number, proposals: PricedProposal[], view: StockView, scene: RenderOptions) {
-    let sent = 0;
+    const ids: number[] = [];
     for (const [i, p] of proposals.entries()) {
       const pid = saveProposal(db, wishId, p);
       let png: Buffer;
@@ -72,9 +82,9 @@ export function createBot(token: string, deps: AppDeps): { bot: Bot; events: Syn
         ...HTML,
         reply_markup: kb,
       });
-      sent += 1;
+      ids.push(pid);
     }
-    return sent;
+    return { sent: ids.length, ids };
   }
 
   async function handleWish(ctx: Context, text: string) {
@@ -105,6 +115,8 @@ export function createBot(token: string, deps: AppDeps): { bot: Bot; events: Syn
         includeColors: query.includeColors,
         requiredSpeciesGroups: query.requiredSpeciesGroups,
       });
+      // С этой минуты текст покупателя уточняет именно эти фильтры
+      dialogues.set(chatId, { wishId, filters: { wish, query, budget: parsed.budget } });
       await ctx.api.deleteMessage(chatId, wait.message_id).catch(() => undefined);
       if (!res.proposals.length) {
         // Явно названный ноль или сумма ниже минимальной цены — честный отказ, а не «нет остатков»
@@ -120,9 +132,79 @@ export function createBot(token: string, deps: AppDeps): { bot: Bot; events: Syn
         );
       }
       await ctx.reply(`${esc(wishSummary(wish, parsed.budget))}\nВот что можно собрать из сегодняшних остатков:`, HTML);
-      const sent = await sendProposals(ctx, wishId, res.proposals, view, { size: wish.size, density: query.density, shape: query.shape });
+      const { sent } = await sendProposals(ctx, wishId, res.proposals, view, {
+        size: wish.size,
+        density: query.density,
+        shape: query.shape,
+      });
       if (!sent) {
         return ctx.reply('Состав нашёлся, но картинку сейчас не построить. Напишите пожелание ещё раз через минуту.');
+      }
+    } finally {
+      busy.delete(chatId);
+    }
+  }
+
+  /**
+   * Текст в активном диалоге — уточнение текущих фильтров, а не новый разбор с нуля:
+   * меняются только названные поля, прежние ограничения остаются. Старые карточки
+   * после пересбора выбрать нельзя: их состав не соответствует обновлённым фильтрам.
+   */
+  async function handleRefinement(ctx: Context, dialogue: Dialogue, text: string) {
+    const chatId = ctx.chat!.id;
+    if (busy.has(chatId)) return ctx.reply('Ещё собираю прошлый запрос, секунду.');
+    busy.add(chatId);
+    try {
+      await ctx.replyWithChatAction('typing');
+      const parseView = stockView(db);
+      let refined;
+      try {
+        refined = await wishParser.refine(text, dialogue.filters, parseView, rules);
+      } catch (e) {
+        // Модель не ответила или ответила не по схеме: старые варианты остаются в силе
+        const reason = e instanceof WishParseError ? `${e.code}: ${e.message}` : (e as Error).message;
+        console.error(`[refine] ${reason}`);
+        return ctx.reply(
+          'Сейчас не могу разобрать уточнение: модель принятия решений недоступна или ответила не по схеме. ' +
+            'Прежние варианты остаются в силе — пришлите уточнение ещё раз через минуту.',
+        );
+      }
+      if (!refined.recognized.length) {
+        return ctx.reply(
+          'Не нашёл в сообщении, что уточнить. Напишите, что поменять: «подешевле», «побольше», «без роз» — и я пересоберу варианты.',
+        );
+      }
+      const wait = await ctx.reply(`Уточнил: ${esc(refined.recognized.join(', '))}.\nСобираю заново…`, HTML);
+      const view = stockView(db);
+      const res = composeFromStock(refined.wish, refined.query, view, rules);
+      const wishId = saveWish(db, chatId, ctx.from!.id, {
+        ...refined.wish,
+        includeColors: refined.query.includeColors,
+        requiredSpeciesGroups: refined.query.requiredSpeciesGroups,
+      });
+      supersedeProposals(db, dialogue.wishId);
+      dialogues.set(chatId, { wishId, filters: { wish: refined.wish, query: refined.query, budget: refined.budget } });
+      await ctx.api.deleteMessage(chatId, wait.message_id).catch(() => undefined);
+      if (!res.proposals.length) {
+        if (refined.wish.budgetMaxKop < rules.pricing.minPrice) {
+          return ctx.reply(
+            `Понял: ${esc(wishSummary(refined.wish, refined.budget))}.\nС таким бюджетом букет не собрать: минимальная цена букета — ${formatRub(rules.pricing.minPrice)}. Назовите бюджет от ${formatRub(rules.pricing.minPrice)} — соберу из остатков.`,
+            HTML,
+          );
+        }
+        return ctx.reply(
+          `Понял: ${esc(wishSummary(refined.wish, refined.budget))}.\nИз сегодняшних остатков под это пожелание букет не собрать. Попробуйте поднять бюджет или выбрать другую палитру.`,
+          HTML,
+        );
+      }
+      await ctx.reply(`${esc(wishSummary(refined.wish, refined.budget))}\nВот что можно собрать из сегодняшних остатков:`, HTML);
+      const { sent } = await sendProposals(ctx, wishId, res.proposals, view, {
+        size: refined.wish.size,
+        density: refined.query.density,
+        shape: refined.query.shape,
+      });
+      if (!sent) {
+        return ctx.reply('Состав нашёлся, но картинку сейчас не построить. Пришлите уточнение ещё раз через минуту.');
       }
     } finally {
       busy.delete(chatId);
@@ -151,6 +233,10 @@ export function createBot(token: string, deps: AppDeps): { bot: Bot; events: Syn
   async function take(ctx: Context, proposalId: number) {
     const found = getProposal(db, proposalId);
     if (!found) return ctx.reply('Этот вариант уже не найти, соберу заново — напишите пожелание.');
+    if (found.status === 'superseded') {
+      // Кнопка из прежней подборки: фильтры уже уточнены, состав ей больше не соответствует
+      return ctx.reply('Эта карточка собрана по прежним условиям — вы уже их уточнили. Выберите вариант из новых карточек или пришлите уточнение ещё раз.');
+    }
     const res = reserveAndCreateOrder(db, rules, {
       chatId: ctx.chat!.id,
       userId: ctx.from!.id,
@@ -158,7 +244,11 @@ export function createBot(token: string, deps: AppDeps): { bot: Bot; events: Syn
       proposalId,
       proposal: found.proposal,
     });
-    if (res.ok) return startPayment(ctx, res.order);
+    if (res.ok) {
+      // Заказ создан: следующий текст — уже новое пожелание, а не уточнение выбранного
+      dialogues.delete(ctx.chat!.id);
+      return startPayment(ctx, res.order);
+    }
 
     setProposalStatus(db, proposalId, 'stale');
     const wish = getWish(db, found.wishId)!;
@@ -322,6 +412,8 @@ export function createBot(token: string, deps: AppDeps): { bot: Bot; events: Syn
   bot.on('message:text', async (ctx) => {
     if (ctx.chat.type !== 'private') return;
     if (ctx.message.text.startsWith('/')) return;
+    const dialogue = dialogues.get(ctx.chat.id);
+    if (dialogue) return handleRefinement(ctx, dialogue, ctx.message.text);
     await handleWish(ctx, ctx.message.text);
   });
 

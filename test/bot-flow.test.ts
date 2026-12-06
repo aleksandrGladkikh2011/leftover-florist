@@ -13,6 +13,7 @@ import { composeFromStock, type EngineQuery } from '../src/engine/compose.js';
 import { renderBouquetPng } from '../src/engine/render.js';
 import { formatRub, type Wish } from '../src/domain/types.js';
 import { WishParseError, type ParsedWish, type WishParser } from '../src/parse/wish-parser.js';
+import type { ActiveFilters, RefinedWish } from '../src/parse/refine.js';
 
 const renderControl = vi.hoisted(() => ({ fail: false }));
 vi.mock('../src/engine/render.js', async (importOriginal) => {
@@ -36,10 +37,19 @@ class FakeWishParser implements WishParser {
   async parse(text: string): Promise<ParsedWish> {
     return { ...this.result, wish: { ...this.result.wish, text } };
   }
+
+  /** Уточнение в этих тестах не участвует: модель не называет ни одного поля. */
+  async refine(_text: string, current: ActiveFilters): Promise<RefinedWish> {
+    return { ...current, recognized: [] };
+  }
 }
 
 class FailingWishParser implements WishParser {
   async parse(): Promise<ParsedWish> {
+    throw new WishParseError('Модель принятия решений недоступна: HTTP 503', 'model-unavailable');
+  }
+
+  async refine(): Promise<RefinedWish> {
     throw new WishParseError('Модель принятия решений недоступна: HTTP 503', 'model-unavailable');
   }
 }
@@ -90,6 +100,10 @@ class StockDepletingWishParser implements WishParser {
   async parse(text: string): Promise<ParsedWish> {
     depleteStock(this.db, 'продано во время разбора');
     return { ...parsed(WISH), wish: { ...WISH, text } };
+  }
+
+  async refine(_text: string, current: ActiveFilters): Promise<RefinedWish> {
+    return { ...current, recognized: [] };
   }
 }
 

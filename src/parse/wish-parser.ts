@@ -21,6 +21,13 @@ import {
   type ParseContext,
   type ResolvedBudget,
 } from './questions.js';
+import {
+  STEP_BUDGET_KOP,
+  mapRefinementAnswers,
+  refinementQuestions,
+  type ActiveFilters,
+  type RefinedWish,
+} from './refine.js';
 
 /** Бюджет, когда покупатель цену не назвал: политика магазина, а не разбор фразы. */
 export const DEFAULT_BUDGET_KOP = 500_000;
@@ -47,6 +54,8 @@ export interface ParsedWish {
 
 export interface WishParser {
   parse(text: string, view: StockView, rules: Rules, now?: Date): Promise<ParsedWish>;
+  /** Уточнение текущих фильтров текстом в диалоге: меняются только названные поля. */
+  refine(text: string, current: ActiveFilters, view: StockView, rules: Rules): Promise<RefinedWish>;
 }
 
 /** Контекст вопросов: только то, что реально есть на складе и в правилах. */
@@ -115,5 +124,45 @@ export class ModelWishParser implements WishParser {
       decisionModel,
       budget: mapped.budget,
     };
+  }
+
+  /**
+   * Уточнение фильтров в диалоге. Недоступная модель или ответ вне схемы — ошибка наружу:
+   * молчаливой подстановки «как было» вместо разбора здесь нет.
+   */
+  async refine(text: string, current: ActiveFilters, view: StockView, rules: Rules): Promise<RefinedWish> {
+    const ctx = parseContext(view, rules);
+    const questions = refinementQuestions(ctx);
+    let answers: Record<string, unknown>;
+
+    try {
+      const decisions = await this.client.ask({ state: text, questions });
+      answers = decisions.answers ?? {};
+    } catch (e) {
+      if (e instanceof DecisionApiError) {
+        throw new WishParseError(`Модель принятия решений недоступна: ${e.message}`, 'model-unavailable', e);
+      }
+      throw new WishParseError(`Сбой разбора: ${(e as Error).message}`, 'model-unavailable', e);
+    }
+
+    // Сумма, если она названа, приходит тем же каскадом корзин; kind none — суммы нет
+    let budget: ResolvedBudget;
+    try {
+      budget = resolveBudgetFromAnswers(answers);
+    } catch (e) {
+      if (e instanceof InvalidParseResponse) {
+        throw new WishParseError(`Не удалось разобрать бюджет: ${e.message}`, 'budget', e);
+      }
+      throw e;
+    }
+
+    try {
+      return mapRefinementAnswers(answers, ctx, current, { budget, stepKop: STEP_BUDGET_KOP });
+    } catch (e) {
+      if (e instanceof InvalidParseResponse) {
+        throw new WishParseError(`Модель ответила не по схеме: ${e.message}`, 'invalid-response', e);
+      }
+      throw e;
+    }
   }
 }

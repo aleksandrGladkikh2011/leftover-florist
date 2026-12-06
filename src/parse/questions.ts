@@ -15,6 +15,7 @@ import { z } from 'zod';
 import { formatDeadline, MOSCOW_OFFSET_MS, moscowCalendarDate } from '../domain/deadline.js';
 import type { Rules, Size, Wish } from '../domain/types.js';
 import type { EngineQuery } from '../engine/compose.js';
+import type { DecisionQuestion } from './decisions.js';
 
 /** Порог вероятности для «да/нет»: ниже — считаем, что признак не назван. */
 const NOUL_THRESHOLD = 0.8;
@@ -85,8 +86,13 @@ const QUARTER_MINUTES: Record<string, number> = { q00: 0, q15: 15, q30: 30, q45:
 const hourLabel = (h: number) =>
   h === 0 ? 'полночь, 0 часов' : h === 12 ? 'полдень, 12 часов' : `${h} час${h % 10 === 1 && h !== 11 ? '' : 'ов'}`;
 
-export const DECISION_QUESTIONS = (ctx: ParseContext) => {
-  const questions: Record<string, import('./decisions.js').DecisionQuestion> = {
+/**
+ * Вопросы бюджета: тип ограничения, широкая корзина и уточнение шагом 500 ₽.
+ * Один набор на первичный разбор и на уточнение фильтров в диалоге: смысл сумм
+ * и разговорных названий тысячи задаётся здесь, а не в двух местах.
+ */
+export function budgetQuestions(): Record<string, DecisionQuestion> {
+  const questions: Record<string, DecisionQuestion> = {
     budget_kind: {
       type: 'choice',
       instructions:
@@ -109,6 +115,22 @@ export const DECISION_QUESTIONS = (ctx: ParseContext) => {
         [OPEN_BUDGET_RANGE_KEY]: sumText(OPEN_RANGE_LIMIT_RUB, Infinity),
       },
     },
+  };
+  // Уточнение цены внутри каждого широкого диапазона идёт тем же запросом:
+  // отдельный второй вызов модели не нужен, вопросов у Jev может быть много.
+  for (const range of BUDGET_RANGES) {
+    questions[`budget_fine_${range.key}`] = {
+      type: 'choice',
+      instructions: SUM_INSTRUCTIONS,
+      criteria: Object.fromEntries(fineBuckets(range).map((b) => [`f${b.from}`, sumText(b.from, b.to)])),
+    };
+  }
+  return questions;
+}
+
+export const DECISION_QUESTIONS = (ctx: ParseContext) => {
+  const questions: Record<string, DecisionQuestion> = {
+    ...budgetQuestions(),
     size: {
       type: 'choice',
       instructions: 'Размер букета',
@@ -219,15 +241,6 @@ export const DECISION_QUESTIONS = (ctx: ParseContext) => {
       },
     },
   };
-  // Уточнение цены внутри каждого широкого диапазона идёт тем же запросом:
-  // отдельный второй вызов модели не нужен, вопросов у Jev может быть много.
-  for (const range of BUDGET_RANGES) {
-    questions[`budget_fine_${range.key}`] = {
-      type: 'choice',
-      instructions: SUM_INSTRUCTIONS,
-      criteria: Object.fromEntries(fineBuckets(range).map((b) => [`f${b.from}`, sumText(b.from, b.to)])),
-    };
-  }
   for (const group of ctx.species) {
     questions[`species_want_${group.key}`] = {
       type: 'noul',
@@ -283,7 +296,8 @@ export interface MappedParameters {
   budget: ResolvedBudget;
 }
 
-function choice(answers: Record<string, unknown>, name: string, allowed: string[]): string | null {
+/** Ответ-выбор: только названный вариант или объявленный «none». */
+export function choice(answers: Record<string, unknown>, name: string, allowed: string[]): string | null {
   const raw = answers[name];
   if (raw === undefined) throw new InvalidParseResponse(`Модель не ответила на вопрос ${name}`, name);
   const parsed = ChoiceAnswerSchema.safeParse(raw);
