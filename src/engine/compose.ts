@@ -6,7 +6,7 @@
  */
 
 import type { PricedProposal, Proposal, ProposalLine, Rules, Size, Wish } from '../domain/types.js';
-import type { StockView } from '../pricing/stock-view.js';
+import { handoverDaysFor, vaseDaysLeft, type StockView } from '../pricing/stock-view.js';
 import { validateProposal } from '../pricing/validate.js';
 import { solveBouquets } from './solver.js';
 import { buildStockCatalog, type CatalogEntry } from './stock-catalog.js';
@@ -40,7 +40,13 @@ const MAX_CANDIDATES = 24;
 const MAX_PROPOSALS = 3;
 
 export function composeFromStock(wish: Wish, query: EngineQuery, view: StockView, rules: Rules): ComposeFromStockResult {
-  const { entries, byLotId } = buildStockCatalog(view, rules);
+  const catalog = buildStockCatalog(view, rules);
+  const handover = handoverDaysFor(wish.deadline, view.now);
+  const entries = catalog.entries.filter((entry) => {
+    const lot = view.lots.get(entry.id)!;
+    const species = view.species.get(lot.speciesId)!;
+    return vaseDaysLeft(lot, species, view.now, handover) >= rules.freshness.minVaseDaysAfterHandover;
+  });
   const sizeRule = rules.sizes[wish.size];
   const { labor, wrap } = sizeRule;
 

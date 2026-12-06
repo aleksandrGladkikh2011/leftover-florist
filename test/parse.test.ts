@@ -252,6 +252,26 @@ describe('срок с точностью до 15 минут', () => {
     expect(parsed.wish.deadline).toBe('2026-12-06T05:00:00.000Z');
   });
 
+  it('время без дня ставится сегодня, если оно ещё впереди в Москве', async () => {
+    const { parser: p } = parser({ ...BUDGET_3000, deadline_hour: 'hour8', deadline_quarter: 'q30' });
+    const parsed = await p.parse('к 08:30, до 3 000 ₽', realView, rules, new Date('2026-12-05T04:00:00.000Z'));
+    expect(parsed.wish.deadline).toBe('2026-12-05T05:30:00.000Z');
+  });
+
+  it('время без дня переносится на завтра, если сегодня оно уже прошло в Москве', async () => {
+    const { parser: p } = parser({ ...BUDGET_3000, deadline_hour: 'hour8', deadline_quarter: 'q30' });
+    const parsed = await p.parse('к 08:30, до 3 000 ₽', realView, rules, new Date('2026-12-05T06:00:00.000Z'));
+    expect(parsed.wish.deadline).toBe('2026-12-06T05:30:00.000Z');
+  });
+
+  it('день без названного часа сохраняется без выдуманного времени', async () => {
+    const { parser: p } = parser({ ...BUDGET_3000, deadline_day: 'tomorrow' });
+    const parsed = await p.parse('завтра, до 3 000 ₽', realView, rules, now);
+    expect(parsed.wish.deadline).toBe('2026-12-06');
+    expect(parsed.recognized.join(' ')).toContain('срок 06.12');
+    expect(parsed.recognized.join(' ')).not.toContain('12:00');
+  });
+
   it('вечер без минут ставится на начало названного часа', async () => {
     const { parser: p } = parser({
       ...BUDGET_3000,

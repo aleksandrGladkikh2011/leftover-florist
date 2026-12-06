@@ -1,3 +1,4 @@
+import { deadlineCalendarDate, moscowCalendarDate } from '../domain/deadline.js';
 import type { Species, StemLot } from '../domain/types.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -37,8 +38,10 @@ export function vaseDaysLeft(lot: StemLot, species: Species, now: Date, handover
 
 export function handoverDaysFor(deadline: string | undefined, now: Date): number {
   if (!deadline) return 0;
-  const d = new Date(deadline);
-  if (Number.isNaN(d.getTime())) return 0;
-  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  return Math.max(0, Math.floor((d.getTime() - startOfToday.getTime()) / DAY_MS));
+  const deadlineDay = deadlineCalendarDate(deadline);
+  if (!deadlineDay) return 0;
+  const today = moscowCalendarDate(now);
+  const deadlineStart = Date.parse(`${deadlineDay}T00:00:00.000Z`);
+  const todayStart = Date.parse(`${today}T00:00:00.000Z`);
+  return Math.max(0, Math.floor((deadlineStart - todayStart) / DAY_MS));
 }

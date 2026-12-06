@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { loadRules, loadStockSeed } from '../src/data/load.js';
-import { makeStockView } from '../src/pricing/stock-view.js';
+import { handoverDaysFor, makeStockView } from '../src/pricing/stock-view.js';
 import { priceProposal } from '../src/pricing/price.js';
 import { validateProposal } from '../src/pricing/validate.js';
+import { floristTask, wishSummary } from '../src/bot/format.js';
 import type { Proposal, Wish } from '../src/domain/types.js';
 
 const now = new Date('2026-12-05T20:00:00+03:00');
@@ -44,6 +45,33 @@ describe('цена по составу', () => {
   it('не ниже минимальной цены магазина', () => {
     const tiny: Proposal = { ...morning, lines: [{ lotId: 'L22', qty: 1, role: 'greenery' }] };
     expect(priceProposal(tiny, 'S', view, rules).totalKop).toBe(rules.pricing.minPrice);
+  });
+});
+
+describe('срок вручения и сообщение покупателю', () => {
+  it('считает дни вручения по календарю Москвы, включая срок без часа', () => {
+    const nowAtMoscowMidnight = new Date('2026-12-05T21:00:00.000Z');
+    expect(handoverDaysFor('2026-12-06T05:30:00.000Z', nowAtMoscowMidnight)).toBe(0);
+    expect(handoverDaysFor('2026-12-07T05:30:00.000Z', nowAtMoscowMidnight)).toBe(1);
+    expect(handoverDaysFor('2026-12-06', nowAtMoscowMidnight)).toBe(0);
+  });
+
+  it('показывает нижний бюджет и его расчётный потолок', () => {
+    const summary = wishSummary({ ...wish, budgetMaxKop: 230000 }, { kind: 'min', fromRub: 1500 });
+    expect(summary).toContain('от 1 500 ₽ (потолок 2 300 ₽)');
+    expect(summary).not.toContain('до 2 300 ₽');
+  });
+
+  it('показывает срок покупателю и флористу без выдуманного часа', () => {
+    const dayOnlyWish = { ...wish, deadline: '2026-12-06' };
+    const priced = validateProposal(morning, dayOnlyWish, view, rules).priced!;
+    expect(wishSummary(dayOnlyWish)).toContain('к 06.12');
+    expect(wishSummary(dayOnlyWish)).not.toContain('12:00');
+    expect(floristTask('LF-1', priced, dayOnlyWish, view)).toContain('к 06.12');
+    expect(floristTask('LF-1', priced, dayOnlyWish, view)).not.toContain('12:00');
+    const timedProposal = validateProposal(morning, wish, view, rules).priced!;
+    expect(wishSummary(wish)).toContain('08:30');
+    expect(floristTask('LF-1', timedProposal, wish, view)).toContain('08:30');
   });
 });
 

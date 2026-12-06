@@ -84,6 +84,31 @@ describe('подбор из свободных остатков', () => {
       expect(p.lines.some((l) => l.lotId === 'L01')).toBe(false);
     }
   });
+
+  it('отбрасывает старые партии до ограничения ранжирования кандидатов', () => {
+    const focal = stock.lots.find((lot) => lot.speciesId === 'rose_spray')!;
+    const secondary = stock.lots.find((lot) => lot.speciesId === 'eustoma')!;
+    const foliage = stock.lots.find((lot) => lot.speciesId === 'eucalyptus')!;
+    const staleReceivedAt = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000).toISOString();
+    const staleFocal = Array.from({ length: 25 }, (_, i) => ({
+      ...focal,
+      id: `A-${String(i).padStart(2, '0')}`,
+      receivedAt: staleReceivedAt,
+      qty: 50,
+    }));
+    const freshLots = [
+      { ...focal, id: 'Z-fresh', receivedAt: now.toISOString(), qty: 50 },
+      { ...secondary, id: 'M-secondary', receivedAt: now.toISOString(), qty: 50 },
+      { ...foliage, id: 'N-foliage', receivedAt: now.toISOString(), qty: 50 },
+    ];
+    const freshView = makeStockView(stock.species, [...staleFocal, ...freshLots], new Map(), now);
+    const freshWish = { ...wish, palette: undefined, occasion: undefined };
+    const res = composeFromStock(freshWish, query, freshView, rules);
+
+    expect(res.proposals.length).toBeGreaterThan(0);
+    expect(res.proposals.some((proposal) => proposal.lines.some((line) => line.lotId === 'Z-fresh'))).toBe(true);
+    for (const proposal of res.proposals) expect(validateProposal(proposal, freshWish, freshView, rules).ok).toBe(true);
+  });
 });
 
 describe('сцена и PNG', () => {

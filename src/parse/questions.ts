@@ -12,6 +12,7 @@
  */
 
 import { z } from 'zod';
+import { formatDeadline, MOSCOW_OFFSET_MS, moscowCalendarDate } from '../domain/deadline.js';
 import type { Rules, Size, Wish } from '../domain/types.js';
 import type { EngineQuery } from '../engine/compose.js';
 
@@ -371,23 +372,31 @@ const OCCASION_LABEL: Record<string, string> = {
   march8: '8 марта',
 };
 
-const MSK_OFFSET_MS = 3 * 60 * 60 * 1000;
-
 /**
  * Дата срока в московском времени. Явно названные час и четверть часа берутся
  * из ответов модели как есть; если минуты не названы, срок ставится на начало
  * названного часа — это не позже покупателя.
  */
 export function deadlineIso(day: string | null, hour: string | null, quarter: string | null, now: Date): string | undefined {
-  if (!day) return undefined;
-  const offset = day === 'today' ? 0 : day === 'tomorrow' ? 1 : 2;
-  const hours = hour ? Number(hour.slice(4)) : 12;
+  if (!day && !hour) return undefined;
+  const dayOffset = day === 'today' ? 0 : day === 'tomorrow' ? 1 : day === 'day_after' ? 2 : 0;
+  if (!hour) return moscowCalendarDate(now, dayOffset);
+
+  const hours = Number(hour.slice(4));
   const minutes = quarter ? QUARTER_MINUTES[quarter] : 0;
   if (!Number.isInteger(hours) || hours < 0 || hours > 23) throw new InvalidParseResponse(`Час ${hour} вне 0–23`, 'deadline_hour');
   if (!Number.isInteger(minutes)) throw new InvalidParseResponse(`Четверть ${quarter} не из 00/15/30/45`, 'deadline_quarter');
-  const msk = new Date(now.getTime() + MSK_OFFSET_MS);
-  const wall = Date.UTC(msk.getUTCFullYear(), msk.getUTCMonth(), msk.getUTCDate() + offset, hours, minutes, 0);
-  return new Date(wall - MSK_OFFSET_MS).toISOString();
+
+  let offset = dayOffset;
+  if (!day) {
+    const today = moscowCalendarDate(now);
+    const todayAtTime = Date.parse(`${today}T${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:00.000Z`);
+    const moscowNow = new Date(now.getTime() + MOSCOW_OFFSET_MS);
+    offset = todayAtTime > moscowNow.getTime() ? 0 : 1;
+  }
+  const targetDay = moscowCalendarDate(now, offset);
+  const wall = Date.parse(`${targetDay}T${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:00.000Z`);
+  return new Date(wall - MOSCOW_OFFSET_MS).toISOString();
 }
 
 export interface MapOptions {
@@ -443,14 +452,10 @@ export function mapParseAnswers(
   if (occasion) recognized.push(`повод: ${occasion}`);
 
   const day = choice(answers, 'deadline_day', ['today', 'tomorrow', 'day_after']);
-  const hour = day ? choice(answers, 'deadline_hour', HOUR_KEYS) : null;
-  const quarter = day && hour ? choice(answers, 'deadline_quarter', [...QUARTER_KEYS]) : null;
+  const hour = choice(answers, 'deadline_hour', HOUR_KEYS);
+  const quarter = hour ? choice(answers, 'deadline_quarter', [...QUARTER_KEYS]) : null;
   const deadline = deadlineIso(day, hour, quarter, options.now);
-  if (deadline) {
-    recognized.push(
-      `срок ${new Date(deadline).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`,
-    );
-  }
+  if (deadline) recognized.push(`срок ${formatDeadline(deadline)}`);
 
   const includeColors: string[] = [];
   const excludeColors: string[] = [];
