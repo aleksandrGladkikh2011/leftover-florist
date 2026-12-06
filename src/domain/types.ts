@@ -90,7 +90,8 @@ export type OrderStatus =
   | 'ready'
   | 'expired'
   | 'canceled'
-  | 'refund_wait';
+  | 'refund_wait'
+  | 'refunded';
 
 export interface Stock {
   species: Species[];

@@ -197,7 +197,7 @@ const time = (iso) => new Date(iso).toLocaleString('ru-RU', { timeZone: 'Europe/
 const STATUS = {
   awaiting_payment: ['ждёт оплату', 'p-amber'], paid: ['оплачен', 'p-green'], assembling: ['собирается', 'p-green'],
   photo_sent: ['фото отправлено', 'p-rose'], ready: ['готов', 'p-green'], expired: ['резерв истёк', 'p-gray'],
-  canceled: ['отменён', 'p-gray'], refund_wait: ['нужен возврат', 'p-red'],
+  canceled: ['отменён', 'p-gray'], refund_wait: ['нужен возврат', 'p-red'], refunded: ['возвращён', 'p-gray'],
 };
 const pill = (s) => { const [t, c] = STATUS[s] ?? [s, 'p-gray']; return `<span class="pill ${c}">${t}</span>`; };
 

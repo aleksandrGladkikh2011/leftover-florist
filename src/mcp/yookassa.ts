@@ -12,6 +12,13 @@ export interface YkPayment {
   created_at?: string;
 }
 
+export interface YkRefund {
+  id: string;
+  payment_id: string;
+  status: 'pending' | 'succeeded' | 'canceled';
+  amount: { value: string; currency: string };
+}
+
 export class McpToolError extends Error {
   constructor(public tool: string, message: string) {
     super(`${tool}: ${message}`);
@@ -126,6 +133,9 @@ export class MockYooKassaMcp implements YooKassaMcp {
         logCall(this.db, tool, args, false, 'not_found', 0, actor);
         throw new McpToolError(tool, 'not_found');
       }
+    } else if (tool === 'create_refund') {
+      const r: YkRefund = { id: randomUUID(), payment_id: String(args.payment_id), status: 'succeeded', amount: args.amount as YkRefund['amount'] };
+      result = r;
     } else if (tool === 'get_payments') {
       result = { items: [...this.payments.values()].filter((p) => !args.status || p.status === args.status) };
     } else {

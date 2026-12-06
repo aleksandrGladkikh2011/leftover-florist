@@ -1,6 +1,6 @@
 import { kopToRub } from '../domain/types.js';
 import type { DB } from '../db/db.js';
-import type { YkPayment, YooKassaMcp } from '../mcp/yookassa.js';
+import type { YkPayment, YkRefund, YooKassaMcp } from '../mcp/yookassa.js';
 import { getOrder, getProposal, reservationAlive } from '../orders/orders.js';
 
 export class GuardError extends Error {}
@@ -41,6 +41,31 @@ export class Guard {
       .prepare('UPDATE orders SET payment_id = ?, confirmation_url = ? WHERE id = ?')
       .run(payment.id, payment.confirmation_url, orderId);
     return { url: payment.confirmation_url, paymentId: payment.id, reused: false };
+  }
+
+  /** Возврат только по заказу в статусе «нужен возврат», на всю сумму заказа и только один раз */
+  async refundOrder(orderId: number, reason: string, actor: string): Promise<YkRefund> {
+    const order = getOrder(this.db, orderId);
+    if (!order) throw new GuardError('Заказ не найден.');
+    if (!order.payment_id) throw new GuardError('По заказу нет платежа.');
+    const claimed = this.db.prepare("UPDATE orders SET status = 'refunded' WHERE id = ? AND status = 'refund_wait'").run(orderId).changes === 1;
+    if (!claimed) throw new GuardError(order.status === 'refunded' ? 'Деньги по заказу уже возвращены.' : 'Заказ не ждёт возврата.');
+    try {
+      const refund = await this.mcp.call<YkRefund>(
+        'create_refund',
+        {
+          payment_id: order.payment_id,
+          amount: { value: kopToRub(order.price_kop), currency: 'RUB' },
+          description: `Последний букет · ${order.code} · ${reason}`.slice(0, 250),
+        },
+        actor,
+      );
+      if (!refund?.id || refund.status === 'canceled') throw new GuardError('ЮKassa не приняла возврат.');
+      return refund;
+    } catch (e) {
+      this.db.prepare("UPDATE orders SET status = 'refund_wait' WHERE id = ? AND status = 'refunded'").run(orderId);
+      throw e;
+    }
   }
 
   getPayment(id: string, actor: string) {

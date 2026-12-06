@@ -329,6 +329,75 @@ describe('заказ от оплаты до «Нравится»', () => {
   });
 });
 
+describe('флорист не может собрать — возврат через MCP после ✓ владельца', () => {
+  const ownerRefundButton = (s: S) =>
+    (s.calls.filter((c) => c.payload.chat_id === OWNER && c.payload.reply_markup).at(-1)!.payload.reply_markup.inline_keyboard as { text: string; callback_data: string }[][]).flat()[0];
+
+  it('«Не могу собрать» → покупателю обещание, владельцу кнопка, по кнопке create_refund и деньги возвращены', async () => {
+    const s = setup();
+    const orderId = await buyAndPay(s);
+    const o = getOrder(s.db, orderId)!;
+    const task = s.calls.find((c) => c.payload.chat_id === FLORIST_CHAT && String(c.payload.text).includes('Заказ'))!;
+    expect((task.payload.reply_markup.inline_keyboard as { callback_data: string }[][]).flat().map((b) => b.callback_data)).toEqual([`took:${orderId}`, `decline:${orderId}`]);
+
+    await s.send(callback(floristChat, FLORIST, `took:${orderId}`));
+    const edit = s.calls.filter((c) => c.method === 'editMessageReplyMarkup').at(-1)!;
+    expect((edit.payload.reply_markup.inline_keyboard as { callback_data: string }[][]).flat().map((b) => b.callback_data)).toContain(`decline:${orderId}`);
+
+    await s.send(callback(floristChat, FLORIST, `decline:${orderId}`));
+    expect(getOrder(s.db, orderId)!.status).toBe('refund_wait');
+    expect(s.last(BUYER)).toMatch(`флорист не может собрать заказ ${o.code}. Мастерская вернёт`);
+    expect(s.last(OWNER)).toMatch(`⚠️ Нужен возврат по заказу ${o.code}: флорист @flo не может собрать заказ`);
+    const btn = ownerRefundButton(s);
+    expect(btn).toMatchObject({ callback_data: `refund:${orderId}` });
+    expect(btn.text).toMatch(/^Вернуть /);
+
+    // Покупатель и флорист кнопку возврата нажать не могут
+    await s.send(callback(privateChat(BUYER), BUYER, `refund:${orderId}`));
+    await s.send(callback(floristChat, FLORIST, `refund:${orderId}`));
+    expect(getOrder(s.db, orderId)!.status).toBe('refund_wait');
+
+    await s.send(callback(privateChat(OWNER), OWNER, `refund:${orderId}`));
+    expect(getOrder(s.db, orderId)!.status).toBe('refunded');
+    const log = s.db.prepare("SELECT args, actor FROM mcp_log WHERE tool = 'create_refund (имитация)'").all() as { args: string; actor: string }[];
+    expect(log).toHaveLength(1);
+    expect(JSON.parse(log[0].args)).toMatchObject({ payment_id: o.payment_id, amount: { value: (o.price_kop / 100).toFixed(2), currency: 'RUB' } });
+    expect(log[0].actor).toBe(`tg:${OWNER}`);
+    expect(s.last(OWNER)).toMatch(`Возврат по ${o.code} создан через MCP ЮKassa`);
+    expect(s.last(BUYER)).toMatch(`Деньги по заказу ${o.code} возвращены`);
+    expect(s.last(FLORIST_CHAT)).toBe(`Возврат по заказу ${o.code} оформлен.`);
+
+    // Повторное нажатие не создаёт второй возврат
+    await s.send(callback(privateChat(OWNER), OWNER, `refund:${orderId}`));
+    expect(s.db.prepare("SELECT COUNT(*) AS n FROM mcp_log WHERE tool = 'create_refund (имитация)'").get()).toEqual({ n: 1 });
+    expect(s.last(OWNER)).toMatch('уже возвращены');
+  });
+
+  it('отказ возможен только по оплаченному заказу и только флористом', async () => {
+    const s = setup();
+    const orderId = await buyAndPay(s);
+    await s.send(callback(privateChat(BUYER), BUYER, `decline:${orderId}`));
+    expect(getOrder(s.db, orderId)!.status).toBe('paid');
+    await s.send(callback(floristChat, FLORIST, `decline:${orderId}`));
+    await s.send(callback(floristChat, FLORIST, `decline:${orderId}`));
+    expect(s.texts(OWNER).filter((t) => t.startsWith('⚠️ Нужен возврат'))).toHaveLength(1);
+  });
+
+  it('Guard: возврат только из статуса «нужен возврат»; при ошибке ЮKassa заказ снова ждёт возврата', async () => {
+    const s = setup();
+    const orderId = await buyAndPay(s);
+    await expect(s.guard.refundOrder(orderId, 'тест', 'test')).rejects.toThrow('Заказ не ждёт возврата.');
+    s.db.prepare("UPDATE orders SET status = 'refund_wait' WHERE id = ?").run(orderId);
+    const spy = vi.spyOn(s.mcp, 'call').mockRejectedValueOnce(new Error('сеть'));
+    await expect(s.guard.refundOrder(orderId, 'тест', 'test')).rejects.toThrow('сеть');
+    expect(getOrder(s.db, orderId)!.status).toBe('refund_wait');
+    spy.mockRestore();
+    const r = await s.guard.refundOrder(orderId, 'тест', 'test');
+    expect(r.status).toBe('succeeded');
+    expect(getOrder(s.db, orderId)!.status).toBe('refunded');
+  });
+});
+
 describe('события опроса оплат', () => {
   it('истёкший резерв, отмена и поздняя оплата без стеблей', async () => {
     const s = setup();
@@ -344,7 +413,7 @@ describe('события опроса оплат', () => {
     expect(s.last(BUYER)).toMatch(`Платёж по заказу ${order.code} отменён`);
     await s.events.lateNoStock(order);
     expect(s.last(BUYER)).toMatch(/Мастерская вернёт деньги или предложит замену/);
-    expect(s.last(OWNER)).toMatch(`⚠️ Поздняя оплата ${order.code}`);
+    expect(s.last(OWNER)).toMatch(`⚠️ Нужен возврат по заказу ${order.code}: оплата пришла после резерва, стеблей нет`);
   });
 });
 

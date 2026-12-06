@@ -387,9 +387,39 @@ export function createBot(token: string, deps: AppDeps): { bot: Bot; events: Syn
         const who = ctx.from.username ? `@${ctx.from.username}` : ctx.from.first_name;
         db.prepare("UPDATE florist_tasks SET status = 'taken', taken_by = ? WHERE order_id = ?").run(who, id);
         setOrderStatus(db, id, 'assembling');
-        await ctx.editMessageReplyMarkup({ reply_markup: new InlineKeyboard().text(`Собирает ${who}`, 'noop:0') }).catch(() => undefined);
+        await ctx
+          .editMessageReplyMarkup({ reply_markup: new InlineKeyboard().text(`Собирает ${who}`, 'noop:0').text('Не могу собрать', `decline:${id}`) })
+          .catch(() => undefined);
         const o = getOrder(db, id)!;
         return ctx.api.sendMessage(o.chat_id, `Флорист начал собирать заказ ${o.code}.`);
+      }
+      case 'decline': {
+        if (roleOf(ctx, roles) !== 'florist') return;
+        const o = getOrder(db, id);
+        if (!o || (o.status !== 'paid' && o.status !== 'assembling')) return;
+        const who = ctx.from.username ? `@${ctx.from.username}` : ctx.from.first_name;
+        setOrderStatus(db, id, 'refund_wait');
+        db.prepare("UPDATE florist_tasks SET status = 'declined', taken_by = ? WHERE order_id = ?").run(who, id);
+        await ctx.editMessageReplyMarkup({ reply_markup: new InlineKeyboard().text(`Не собрать (${who}) · ждёт возврата`, 'noop:0') }).catch(() => undefined);
+        await ctx.api.sendMessage(o.chat_id, `К сожалению, флорист не может собрать заказ ${o.code}. Мастерская вернёт ${formatRub(o.price_kop)} — пришлю, когда деньги уйдут.`);
+        await askOwnersToRefund(getOrder(db, id)!, `флорист ${who} не может собрать заказ`);
+        return;
+      }
+      case 'refund': {
+        if (!isOwner(ctx, roles)) return;
+        const o = getOrder(db, id);
+        if (!o) return;
+        try {
+          const r = await guard.refundOrder(id, 'букет не может быть собран', actor(ctx));
+          await ctx.editMessageReplyMarkup({ reply_markup: undefined }).catch(() => undefined);
+          await ctx.reply(`Возврат по ${o.code} создан через MCP ЮKassa: ${formatRub(o.price_kop)}, статус ${r.status}.`);
+          await ctx.api.sendMessage(o.chat_id, `Деньги по заказу ${o.code} возвращены: ${formatRub(o.price_kop)}. Срок зачисления на карту зависит от банка.`);
+          if (roles.floristChatId) await ctx.api.sendMessage(roles.floristChatId, `Возврат по заказу ${o.code} оформлен.`).catch(() => undefined);
+        } catch (e) {
+          const msg = e instanceof GuardError || e instanceof McpToolError ? e.message : 'не удалось создать возврат';
+          await ctx.reply(`Возврат по ${o.code} не создан: ${msg}`);
+        }
+        return;
       }
       case 'sold': {
         if (roleOf(ctx, roles) !== 'florist') return;
@@ -429,6 +459,17 @@ export function createBot(token: string, deps: AppDeps): { bot: Bot; events: Syn
 
   bot.catch((err) => console.error('[bot]', err.error));
 
+  // Возврат — только по кнопке владельца: деньги не уходят без решения человека
+  async function askOwnersToRefund(order: OrderRow, reason: string) {
+    for (const admin of roles.adminIds) {
+      await bot.api
+        .sendMessage(admin, `⚠️ Нужен возврат по заказу ${order.code}: ${reason}. Сумма ${formatRub(order.price_kop)}, платёж ${order.payment_id}.`, {
+          reply_markup: new InlineKeyboard().text(`Вернуть ${formatRub(order.price_kop)}`, `refund:${order.id}`),
+        })
+        .catch(() => undefined);
+    }
+  }
+
   const events: SyncEvents = {
     async paid(order) {
       const found = getProposal(db, order.proposal_id)!;
@@ -438,7 +479,7 @@ export function createBot(token: string, deps: AppDeps): { bot: Bot; events: Syn
       if (roles.floristChatId) {
         const msg = await bot.api.sendMessage(roles.floristChatId, floristTask(order.code, found.proposal, getWish(db, found.wishId), view), {
           ...HTML,
-          reply_markup: new InlineKeyboard().text('Взял', `took:${order.id}`),
+          reply_markup: new InlineKeyboard().text('Взял', `took:${order.id}`).text('Не могу собрать', `decline:${order.id}`),
         });
         db.prepare("INSERT OR IGNORE INTO florist_tasks (order_id, chat_id, message_id, status, created_at) VALUES (?, ?, ?, 'new', ?)").run(
           order.id,
@@ -461,9 +502,7 @@ export function createBot(token: string, deps: AppDeps): { bot: Bot; events: Syn
     },
     async lateNoStock(order) {
       await bot.api.sendMessage(order.chat_id, `Оплата по заказу ${order.code} пришла после истечения резерва, а стеблей уже нет. Мастерская вернёт деньги или предложит замену.`);
-      for (const admin of roles.adminIds) {
-        await bot.api.sendMessage(admin, `⚠️ Поздняя оплата ${order.code} на ${formatRub(order.price_kop)}, стеблей нет. Нужен возврат: платёж ${order.payment_id}.`).catch(() => undefined);
-      }
+      await askOwnersToRefund(order, 'оплата пришла после резерва, стеблей нет');
     },
   };
 
