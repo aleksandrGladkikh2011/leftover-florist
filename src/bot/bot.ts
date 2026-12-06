@@ -135,7 +135,8 @@ export function createBot(token: string, deps: AppDeps): { bot: Bot; events: Syn
         HTML,
       );
     }
-    await ctx.reply(`${esc(wishSummary(wish, budget))}\nВот что можно собрать из сегодняшних остатков:`, HTML);
+    const lead = res.proposals.length === 1 ? 'Вот такой букет можем вам собрать:' : 'Вот такие букеты можем вам собрать:';
+    await ctx.reply(`${esc(wishSummary(wish, budget))}\n${lead}`, HTML);
     const sent = await sendProposals(ctx, wishId, res.proposals, view, { size: wish.size, density: query.density, shape: query.shape });
     if (!sent) {
       return ctx.reply(`Состав нашёлся, но картинку сейчас не построить. ${retryHint}`);
