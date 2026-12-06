@@ -62,6 +62,12 @@ describe('срок вручения и сообщение покупателю',
     expect(summary).not.toContain('до 2 300 ₽');
   });
 
+  it('показывает названный предел, а не допуск для бюджета «до»', () => {
+    const summary = wishSummary({ ...wish, budgetMaxKop: 175000 }, { kind: 'max', fromRub: 1500 }).replace(/\s+/gu, ' ');
+    expect(summary).toContain('до 1 500 ₽');
+    expect(summary).not.toContain('1 750 ₽');
+  });
+
   it('показывает срок покупателю и флористу без выдуманного часа', () => {
     const dayOnlyWish = { ...wish, deadline: '2026-12-06' };
     const priced = validateProposal(morning, dayOnlyWish, view, rules).priced!;
@@ -81,6 +87,27 @@ describe('правила флориста', () => {
     expect(r.errors).toEqual([]);
     expect(r.priced?.vaseDays).toBe(4);
     expect(r.priced?.flowers).toBe(5);
+  });
+
+  it('«до 1 500 ₽» допускает проверенный букет за 1 550 ₽', () => {
+    const freshLots = lots.map((lot) => (lot.id === 'L06' ? { ...lot, receivedAt: now.toISOString() } : lot));
+    const freshView = makeStockView(species, freshLots, new Map(), now);
+    const maxWish = { ...wish, occasion: undefined, palette: undefined, deadline: undefined, budgetMaxKop: 175000 };
+    const proposal: Proposal = {
+      name: 'Букет в пределах точности',
+      idea: 'Проверка допуска бюджета',
+      palette: 'по остаткам',
+      lines: [
+        { lotId: 'L03', qty: 1, role: 'focal' },
+        { lotId: 'L06', qty: 2, role: 'focal' },
+        { lotId: 'L13', qty: 2, role: 'secondary' },
+        { lotId: 'L22', qty: 1, role: 'greenery' },
+      ],
+    };
+
+    const result = validateProposal(proposal, maxWish, freshView, rules);
+    expect(result.priced?.price.totalKop).toBe(155000);
+    expect(result.errors).toEqual([]);
   });
 
   it('чётное число цветков отклоняется', () => {

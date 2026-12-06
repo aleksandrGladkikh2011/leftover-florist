@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { InputFile, type Bot } from 'grammy';
 import type { Update } from 'grammy/types';
@@ -13,6 +13,29 @@ import { composeFromStock, type EngineQuery } from '../src/engine/compose.js';
 import { renderBouquetPng } from '../src/engine/render.js';
 import { formatRub, type Wish } from '../src/domain/types.js';
 import { WishParseError, type ParsedWish, type WishParser } from '../src/parse/wish-parser.js';
+
+const renderControl = vi.hoisted(() => ({ fail: false }));
+const composeControl = vi.hoisted(() => ({ result: null as unknown }));
+vi.mock('../src/engine/compose.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/engine/compose.js')>();
+  return {
+    ...actual,
+    composeFromStock: (...args: Parameters<typeof actual.composeFromStock>) =>
+      composeControl.result
+        ? (composeControl.result as ReturnType<typeof actual.composeFromStock>)
+        : actual.composeFromStock(...args),
+  };
+});
+vi.mock('../src/engine/render.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/engine/render.js')>();
+  return {
+    ...actual,
+    renderBouquetPng: (...args: Parameters<typeof actual.renderBouquetPng>) => {
+      if (renderControl.fail) throw new Error('test render failure');
+      return actual.renderBouquetPng(...args);
+    },
+  };
+});
 
 /**
  * Тестовый двойник разбора: модель в тестах не вызывается.
@@ -192,6 +215,40 @@ describe('бот: карточка уходит фотографией', () => {
       expect(payload.caption).toContain(p!.name);
       expect(payload.caption).toContain(formatRub(p!.price.totalKop));
     }
+  });
+
+  it('не обещает ручной эскиз, если не удалось построить ни одну картинку', async () => {
+    const s = setup(new FakeWishParser(parsed(WISH)));
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    composeControl.result = {
+      proposals: [
+        {
+          name: 'Тестовый состав',
+          idea: 'Проверка',
+          palette: 'по остаткам',
+          lines: [],
+          price: { stemsKop: 0, markup: 1, laborKop: 0, wrapKop: 0, rawKop: 0, totalKop: 0, floorKop: 0 },
+          vaseDays: 1,
+          flowers: 0,
+        },
+      ],
+      candidates: 1,
+      rejected: [],
+    };
+    renderControl.fail = true;
+    try {
+      await s.bot.handleUpdate(update(WISH.text));
+    } finally {
+      composeControl.result = null;
+      renderControl.fail = false;
+      errorLog.mockRestore();
+    }
+
+    const replies = s.calls.filter((call) => call.method === 'sendMessage').map((call) => String(call.payload.text));
+    expect(replies[replies.length - 1]).toBe(
+      'Состав нашёлся, но картинку сейчас не построить. Напишите пожелание ещё раз через минуту.',
+    );
+    expect(s.calls.filter((call) => call.method === 'sendPhoto')).toHaveLength(0);
   });
 
   it('обновляет склад после разбора до подбора и не предлагает уже проданные партии', async () => {

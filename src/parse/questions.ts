@@ -316,12 +316,12 @@ function verdict(want: number, avoid: number): 'want' | 'avoid' | null {
 const round100 = (n: number) => Math.round(n / 100) * 100;
 
 /**
- * Бюджет из типа ограничения и корзины [from, to). Нижний край не больше названной суммы,
- * поэтому «до N» не превышает её, а круглые суммы (кратные шагу) попадают ровно.
- * Формулы — из прототипа, не подбираются по фразе.
+ * Бюджет из типа ограничения и корзины [from, to). Точность 500 ₽ позволяет «до N» и
+ * «около N» допускать сумму до N + 250 ₽; для «от N» сохраняется рассчитанный потолок.
+ * Формулы не подбираются по фразе.
  */
 export function budgetFromBucket(kind: Exclude<BudgetKind, 'none'>, from: number, to: number): ResolvedBudget {
-  if (kind === 'max') return { kind, budgetMaxKop: from * 100, fromRub: from, toRub: to };
+  if (kind === 'max') return { kind, budgetMaxKop: (from + BUDGET_STEP_RUB / 2) * 100, fromRub: from, toRub: to };
   if (kind === 'min') return { kind, budgetMaxKop: round100(from * 1.5) * 100, fromRub: from, toRub: to };
   // «Около N» — это N и допуск ±250 ₽: корзина шириной 500 ₽ целиком укладывается в него
   return { kind, budgetMaxKop: (from + BUDGET_STEP_RUB / 2) * 100, fromRub: from, toRub: to };
@@ -491,7 +491,7 @@ export function mapParseAnswers(
     const maxRub = Math.round(budget.budgetMaxKop / 100);
     recognized.push(
       budget.kind === 'max'
-        ? `бюджет до ${maxRub} ₽`
+        ? `бюджет до ${budget.fromRub} ₽`
         : budget.kind === 'min'
           ? `бюджет от ${budget.fromRub} ₽ (потолок ${maxRub} ₽)`
           : `бюджет около ${budget.fromRub} ₽`,

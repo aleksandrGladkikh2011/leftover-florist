@@ -72,23 +72,11 @@ export function composeFromStock(wish: Wish, query: EngineQuery, view: StockView
     requiredSpeciesGroups: query.requiredSpeciesGroups,
     pinnedSpeciesIds: query.pinnedSpeciesIds ?? [],
   };
-  // Заполнитель (гипсофила, хамелациум) — необязательная добавка к зелени: в первом
-  // проходе его нет, во втором он есть. Так подборщик не занимает им всю лёгкую роль.
-  const gardenOnly = entries.filter((e) => view.species.get(e.speciesId)?.role !== 'filler');
-  const variants = gardenOnly.length === entries.length ? [entries] : [gardenOnly, entries];
-  const candidates: { items: { speciesId: string; species: CatalogEntry; count: number }[]; title: string; explanation: string }[] = [];
-  const seenSignatures = new Set<string>();
-  for (const catalog of variants) {
-    for (const candidate of solveBouquets(catalog, solvedQuery, Infinity) as typeof candidates) {
-      const signature = candidate.items
-        .map((item) => `${item.speciesId}x${item.count}`)
-        .sort()
-        .join(',');
-      if (seenSignatures.has(signature)) continue;
-      seenSignatures.add(signature);
-      candidates.push(candidate);
-    }
-  }
+  const candidates = solveBouquets(entries, solvedQuery, Infinity) as {
+    items: { speciesId: string; species: CatalogEntry; count: number }[];
+    title: string;
+    explanation: string;
+  }[];
 
   const proposals: PricedProposal[] = [];
   const rejected: RejectedCandidate[] = [];

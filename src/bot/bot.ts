@@ -122,7 +122,7 @@ export function createBot(token: string, deps: AppDeps): { bot: Bot; events: Syn
       await ctx.reply(`${esc(wishSummary(wish, parsed.budget))}\nВот что можно собрать из сегодняшних остатков:`, HTML);
       const sent = await sendProposals(ctx, wishId, res.proposals, view, { size: wish.size, density: query.density, shape: query.shape });
       if (!sent) {
-        return ctx.reply('Состав нашёлся, но картинку сейчас не построить — мастерская пришлёт эскиз вручную. Напишите пожелание ещё раз через минуту.');
+        return ctx.reply('Состав нашёлся, но картинку сейчас не построить. Напишите пожелание ещё раз через минуту.');
       }
     } finally {
       busy.delete(chatId);
