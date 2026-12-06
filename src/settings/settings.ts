@@ -31,7 +31,7 @@ export function ensureCabinetKey(db: DB): string {
 
 export function parseIds(raw: string | undefined): number[] {
   return (raw ?? '')
-    .split(/[,\s]+/)
+    .split(/[,;\s]+/)
     .map((s) => s.trim())
     .filter(Boolean)
     .map(Number)

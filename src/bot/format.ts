@@ -81,9 +81,9 @@ export function floristTask(code: string, p: PricedProposal, wish: Wish | undefi
       layers.set(key, [...(layers.get(key) ?? []), `${lineText(l.lotId, l.qty, view)} (${l.lotId})`]);
     }
   }
-  const deadline = wish?.deadline ? formatDeadline(wish.deadline) : 'как можно скорее';
+  const deadline = wish?.deadline ? `к ${formatDeadline(wish.deadline)}` : 'как можно скорее';
   return [
-    `🧺 <b>Заказ ${code}</b> · ${esc(p.name)} · к ${deadline}`,
+    `🧺 <b>Заказ ${code}</b> · ${esc(p.name)} · ${deadline}`,
     `<i>${esc(p.idea)}</i>`,
     '',
     'Сборка по слоям:',

@@ -40,8 +40,8 @@ export class BotRuntime {
   }
 
   /** Проверяет токен в Telegram, не запуская бота. */
-  static async checkToken(token: string): Promise<string> {
-    const me = await new Bot(token).api.getMe();
+  async checkToken(token: string): Promise<string> {
+    const me = await new Bot(token, this.deps.apiRoot ? { client: { apiRoot: this.deps.apiRoot } } : undefined).api.getMe();
     return me.username ?? String(me.id);
   }
 

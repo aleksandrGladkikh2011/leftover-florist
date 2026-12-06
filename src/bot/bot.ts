@@ -42,6 +42,8 @@ export interface AppDeps {
   cabinetLink?: () => string;
   /** Название мастерской для приветствия покупателя */
   shopName?: () => string;
+  /** Адрес Bot API; в тестах — локальный двойник Telegram */
+  apiRoot?: string;
 }
 
 const HTML = { parse_mode: 'HTML' as const, link_preview_options: { is_disabled: true } };
@@ -53,7 +55,7 @@ const EXAMPLES = [
 
 export function createBot(token: string, deps: AppDeps): { bot: Bot; events: SyncEvents } {
   const { db, rules, guard, wishParser, roles } = deps;
-  const bot = new Bot(token);
+  const bot = new Bot(token, deps.apiRoot ? { client: { apiRoot: deps.apiRoot } } : undefined);
   const pendingImports = new Map<number, ImportPlan>();
   const busy = new Set<number>();
 

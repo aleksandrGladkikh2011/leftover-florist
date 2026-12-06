@@ -138,7 +138,7 @@ export function startCabinet(deps: CabinetDeps, port: number, host: string) {
         if (!/^\d+:[\w-]{30,}$/.test(token)) throw new HttpError(400, 'Токен выглядит не так: его выдаёт @BotFather, вида 123456:ABC…');
         let username: string;
         try {
-          username = await BotRuntime.checkToken(token);
+          username = await runtime.checkToken(token);
         } catch (e) {
           throw new HttpError(400, `Telegram не принял токен: ${(e as Error).message}`);
         }

@@ -25,6 +25,8 @@ export interface ShopOptions {
   defaultMcpToken: string;
   previewBaseUrl: string;
   paymentPollMs: number;
+  /** Адрес Bot API; в тестах — локальный двойник Telegram */
+  telegramApiRoot?: string;
   /** Значения из .env — только для мастерской по умолчанию */
   env?: { botToken?: string; adminIds?: number[]; floristChatId?: number };
 }
@@ -75,6 +77,7 @@ export async function startShop(o: ShopOptions): Promise<RunningShop> {
     onChat: (chat, member) => upsertChat(db, chat, member),
     cabinetLink: link,
     shopName: () => `«${name()}»`,
+    apiRoot: o.telegramApiRoot,
   });
 
   const server: Server = startCabinet(
