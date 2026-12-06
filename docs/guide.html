@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Инструкция: подключить мастерскую — Последний букет</title>
+<meta name="description" content="Пошаговая инструкция для владельца цветочной мастерской: как подключить бота, группу флористов, ЮKassa и остатки. Без программирования.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tenor+Sans&family=Onest:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root {
+  --paper: #F1F3EE; --surface: #FFFFFF; --ink: #15231D; --muted: #55665E; --line: #CCD5CE;
+  --stem: #3F6B57; --stem-soft: #E1ECE5; --petal: #B4405B; --petal-soft: #F6E3E7; --on-petal: #FFFFFF;
+  --tag: #E4D2AE; --tag-ink: #4A3B22; --amber: #9A6A1C; --amber-soft: #F7ECD6;
+  --f-display: "Tenor Sans", "Onest", Georgia, serif;
+  --f-body: "Onest", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #0F1714; --surface: #16211C; --ink: #E5ECE7; --muted: #9AABA2; --line: #2B3A33;
+    --stem: #84B9A1; --stem-soft: #183028; --petal: #F0849B; --petal-soft: #3A1E26; --on-petal: #2A0F17;
+    --tag: #3C3324; --tag-ink: #EAD9B6; --amber: #E3B66A; --amber-soft: #33291A;
+  }
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--f-body); font-size: 17px; line-height: 1.55; }
+a { color: inherit; }
+.in { max-width: 880px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { margin: 0; font-weight: 400; text-wrap: balance; }
+h1, h2 { font-family: var(--f-display); letter-spacing: -0.01em; }
+h1 { font-size: clamp(34px, 5.4vw, 56px); line-height: 1.05; }
+h2 { font-size: clamp(26px, 3.4vw, 36px); line-height: 1.1; }
+h3 { font-size: 19px; font-weight: 600; }
+p { margin: 0; }
+code { font: 500 14px var(--f-mono); background: var(--stem-soft); color: var(--stem); padding: 1px 6px; border-radius: 4px; word-break: break-word; }
+.eyebrow { font: 500 12px var(--f-mono); text-transform: uppercase; letter-spacing: 0.12em; color: var(--stem); }
+.muted { color: var(--muted); }
+.btn { display: inline-flex; align-items: center; gap: 8px; font: 600 16px var(--f-body); text-decoration: none; padding: 12px 20px; border-radius: 999px; border: 1.5px solid transparent; }
+.btn-main { background: var(--petal); color: var(--on-petal); }
+.btn-ghost { border-color: var(--line); }
+.btn:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--stem); outline-offset: 3px; }
+
+nav.top { padding-block: 18px; }
+nav.top .in { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-family: var(--f-display); font-size: 20px; }
+.brand svg { width: 26px; height: 26px; }
+
+header { padding-block: 24px 36px; }
+header .in { display: flex; flex-direction: column; gap: 16px; }
+.lead { font-size: 20px; color: var(--muted); max-width: 52ch; }
+
+section { padding-block: 36px; border-top: 1px solid var(--line); }
+section .in { display: flex; flex-direction: column; gap: 18px; }
+
+.need { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.need div { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+.need b { display: block; margin-bottom: 2px; }
+.need span { font-size: 15px; color: var(--muted); }
+
+.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 16px; counter-reset: s; }
+.steps > li { counter-increment: s; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 20px 22px; display: grid; grid-template-columns: 52px 1fr; gap: 6px 14px; }
+.steps > li::before { content: counter(s); grid-row: span 3; font-family: var(--f-display); font-size: 40px; line-height: 1; color: var(--petal); }
+.steps h3 { align-self: center; }
+.steps .why { color: var(--muted); font-size: 16px; }
+.steps ol { margin: 6px 0 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
+.steps ol li::marker { color: var(--stem); font-weight: 600; }
+.later { display: inline-block; font: 500 12px var(--f-mono); text-transform: uppercase; letter-spacing: .08em; color: var(--amber); background: var(--amber-soft); padding: 2px 8px; border-radius: 999px; margin-left: 8px; vertical-align: middle; }
+.done { margin-top: 10px; font-size: 15.5px; background: var(--stem-soft); color: var(--ink); border-radius: 10px; padding: 9px 12px; }
+.done::before { content: "✓ "; color: var(--stem); font-weight: 600; }
+.warn { margin-top: 10px; font-size: 15.5px; background: var(--amber-soft); border-radius: 10px; padding: 9px 12px; }
+.warn::before { content: "! "; color: var(--amber); font-weight: 700; }
+@media (max-width: 560px) { .steps > li { grid-template-columns: 1fr; } .steps > li::before { grid-row: auto; font-size: 32px; } }
+
+table { width: 100%; border-collapse: collapse; font-size: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 500 12px var(--f-mono); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); background: var(--stem-soft); }
+tr:last-child td { border-bottom: 0; }
+td code { white-space: nowrap; word-break: normal; }
+.scroll { overflow-x: auto; }
+
+.cheat { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
+.card ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 16px; }
+
+.faq details { border-bottom: 1px solid var(--line); padding-block: 14px; }
+.faq summary { cursor: pointer; font-size: 18px; font-weight: 500; list-style: none; display: flex; justify-content: space-between; gap: 16px; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; font-family: var(--f-mono); color: var(--stem); }
+.faq details[open] summary::after { content: "−"; }
+.faq details p { color: var(--muted); margin-top: 8px; font-size: 16px; }
+
+footer { padding-block: 28px 40px; font-size: 14px; color: var(--muted); border-top: 1px solid var(--line); }
+@media print { nav.top, .noprint { display: none; } body { font-size: 14px; } .steps > li, .card { break-inside: avoid; } }
+</style>
+</head>
+<body>
+
+<nav class="top" aria-label="Навигация">
+  <div class="in">
+    <a class="brand" href="./" aria-label="Последний букет — на главную">
+      <svg viewBox="0 0 26 26" aria-hidden="true"><path d="M13 25 V11" stroke="var(--stem)" stroke-width="1.8" fill="none"/><path d="M13 17 C9 16 7 13 7 10" stroke="var(--stem)" stroke-width="1.6" fill="none"/><circle cx="13" cy="7" r="5" fill="var(--petal)"/><circle cx="7" cy="9" r="2.4" fill="var(--stem)"/></svg>
+      Последний букет
+    </a>
+    <a class="btn btn-ghost" href="./">← На главную</a>
+  </div>
+</nav>
+
+<header>
+  <div class="in">
+    <span class="eyebrow">Инструкция для владельца мастерской</span>
+    <h1>Подключаем бота к вашей мастерской</h1>
+    <p class="lead">Восемь шагов, примерно 20 минут. Программировать не нужно: всё делается кнопками в Telegram и в кабинете мастерской в браузере.</p>
+  </div>
+</header>
+
+<section aria-labelledby="need-h">
+  <div class="in">
+    <h2 id="need-h">Что приготовить</h2>
+    <div class="need">
+      <div><b>Телефон с Telegram</b><span>с него вы создадите бота и группу для флористов</span></div>
+      <div><b>Компьютер с браузером</b><span>на нём откроется кабинет мастерской</span></div>
+      <div><b>Остатки цветов</b><span>сколько каких стеблей есть. Можно позже: сначала бот работает на демо-складе</span></div>
+      <div><b>Вход в ЮKassa</b><span>чтобы деньги шли в ваш магазин. Можно позже: сначала платежи тестовые</span></div>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="steps-h">
+  <div class="in">
+    <h2 id="steps-h">Шаг за шагом</h2>
+    <ol class="steps">
+
+      <li>
+        <h3>Создайте кабинет мастерской</h3>
+        <p class="why">Кабинет — это страница в браузере, где вы настраиваете бота и смотрите продажи.</p>
+        <div>
+          <ol>
+            <li>На <a href="./">главной странице</a> нажмите <b>«Подключить мастерскую»</b>.</li>
+            <li>Впишите название, как его видят покупатели, например «Пион на Арбате».</li>
+            <li>Нажмите <b>«Создать кабинет»</b>.</li>
+            <li>Кабинет откроется сам. Добавьте эту страницу в закладки: по ссылке вы будете входить в кабинет.</li>
+          </ol>
+          <p class="done">В кабинете уже есть демо-склад, поэтому бот сможет собирать букеты сразу.</p>
+        </div>
+      </li>
+
+      <li>
+        <h3>Заведите своего бота в Telegram</h3>
+        <p class="why">У каждой мастерской свой бот, с вашим названием. Его создают в официальном боте Telegram — @BotFather.</p>
+        <div>
+          <ol>
+            <li>В Telegram найдите <a href="https://t.me/BotFather"><b>@BotFather</b></a> (с синей галочкой) и нажмите <b>«Запустить»</b>.</li>
+            <li>Отправьте ему <code>/newbot</code>.</li>
+            <li>Он спросит имя: напишите название мастерской, например <i>Пион на Арбате</i>.</li>
+            <li>Потом спросит адрес: латиницей, в конце обязательно <code>bot</code>, например <code>pion_arbat_bot</code>. Если адрес занят, попробуйте другой.</li>
+            <li>В ответ придёт сообщение с длинной строкой вида <code>7123456789:AAH…</code>. Это <b>ключ бота</b>: нажмите на него, и он скопируется.</li>
+          </ol>
+          <p class="warn">Ключ бота — как ключ от двери: кто его знает, тот управляет ботом. Не пересылайте его в чаты и никому не показывайте.</p>
+        </div>
+      </li>
+
+      <li>
+        <h3>Вставьте ключ бота в кабинет</h3>
+        <p class="why">После этого бот начнёт отвечать покупателям.</p>
+        <div>
+          <ol>
+            <li>В кабинете откройте вкладку <b>«Подключение»</b>.</li>
+            <li>В блоке <b>«1. Бот в Telegram»</b> вставьте ключ и нажмите <b>«Подключить»</b>.</li>
+          </ol>
+          <p class="done">Появится надпись «работает · @адрес_бота». Ключ скроется точками.</p>
+        </div>
+      </li>
+
+      <li>
+        <h3>Запишите себя владельцем</h3>
+        <p class="why">Тогда бот будет сообщать вам о каждой оплате и пускать вас к командам владельца.</p>
+        <div>
+          <ol>
+            <li>Откройте в Telegram своего нового бота и отправьте ему <code>/id</code>.</li>
+            <li>Бот ответит вашим номером в Telegram, например <code>250749705</code>.</li>
+            <li>В кабинете, в блоке <b>«3. Владельцы»</b>, впишите этот номер и нажмите <b>«Сохранить»</b>. Если владельцев несколько, впишите номера через запятую.</li>
+          </ol>
+          <p class="warn">Серое число в пустом поле — только пример. Пока вы не нажали «Сохранить», владельцев нет.</p>
+        </div>
+      </li>
+
+      <li>
+        <h3>Подключите группу флористов</h3>
+        <p class="why">В эту группу бот будет присылать задания: что собрать и к какому времени.</p>
+        <div>
+          <ol>
+            <li>В Telegram создайте группу (✏️ → «Новая группа») и добавьте туда своих флористов.</li>
+            <li>Добавьте в группу бота: нажмите на название группы → <b>«Добавить участников»</b> → найдите бота по адресу.</li>
+            <li>Напишите в группе команду <code>/start@адрес_бота</code>. Точную команду с адресом вашего бота можно скопировать в кабинете кнопкой <b>«Скопировать»</b>.</li>
+            <li>Бот ответит «Вижу группу…».</li>
+            <li>В кабинете, в блоке <b>«2. Чат флористов»</b>, выберите группу в списке и нажмите <b>«Сохранить»</b>.</li>
+          </ol>
+          <p class="done">Бот поздоровается в группе. С этого момента туда приходят задания по оплаченным заказам.</p>
+          <p class="warn">Просто <code>/start</code> без адреса бота не сработает: в группах Telegram показывает боту только команды с его адресом.</p>
+        </div>
+      </li>
+
+      <li>
+        <h3>Подключите свою ЮKassa <span class="later">можно позже</span></h3>
+        <p class="why">Пока этого шага нет, бот выставляет тестовые счета, и настоящие деньги не списываются. Когда подключите, деньги покупателей пойдут прямо в ваш магазин.</p>
+        <div>
+          <ol>
+            <li>Войдите в личный кабинет ЮKassa.</li>
+            <li>Откройте <b>Интеграция → Доступы к магазину → Токены для MCP-сервера</b> и выпустите новый токен.</li>
+            <li>Скопируйте его, затем в кабинете мастерской, в блоке <b>«4. Платежи ЮKassa»</b>, вставьте и нажмите <b>«Проверить и сохранить»</b>.</li>
+          </ol>
+          <p class="done">Кабинет сам проверит токен в ЮKassa и сохранит, только если проверка прошла.</p>
+        </div>
+      </li>
+
+      <li>
+        <h3>Загрузите свои остатки <span class="later">можно позже</span></h3>
+        <p class="why">Бот собирает букеты только из того, что реально есть в мастерской.</p>
+        <div>
+          <ol>
+            <li>Во вкладке <b>«Остатки»</b> скачайте таблицу.</li>
+            <li>Откройте её в Excel и поправьте только количество стеблей.</li>
+            <li>Загрузите файл обратно и нажмите <b>«Показать изменения»</b>.</li>
+            <li>Проверьте список «было → стало» и нажмите <b>«Применить»</b>.</li>
+          </ol>
+          <p class="done">Ту же таблицу можно просто отправить файлом боту в личные сообщения: он покажет «было → стало» и кнопку «✓ Применить».</p>
+        </div>
+      </li>
+
+      <li>
+        <h3>Проверьте сами: сделайте пробный заказ</h3>
+        <p class="why">Пять минут, и вы увидите всё глазами покупателя и флориста.</p>
+        <div>
+          <ol>
+            <li>Напишите боту, например: <i>«маме нежное без лилий около 5 тысяч к 18:00»</i>.</li>
+            <li>Бот пришлёт до трёх букетов с картинкой и ценой. Нажмите <b>«Беру»</b> под понравившимся.</li>
+            <li>Нажмите <b>«Оплатить»</b> и оплатите на странице ЮKassa. Пока ЮKassa не подключена, оплата тестовая: подойдёт тестовая карта из документации ЮKassa.</li>
+            <li>Бот напишет «Оплачено ✓», а в группе флористов появится задание.</li>
+          </ol>
+          <p class="done">Готово: можно давать ссылку на бота покупателям, ставить её в Instagram, на сайт или QR-кодом на кассу.</p>
+        </div>
+      </li>
+
+    </ol>
+  </div>
+</section>
+
+<section aria-labelledby="keys-h">
+  <div class="in">
+    <h2 id="keys-h">Какие ключи нужны и где их взять</h2>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Что</th><th>Где взять</th><th>Куда вставить</th></tr></thead>
+        <tbody>
+          <tr><td><b>Ключ бота</b><br><span class="muted">вида <code>7123456789:AAH…</code></span></td><td>@BotFather в Telegram, команда <code>/newbot</code></td><td>Кабинет → «Подключение» → «1. Бот в Telegram»</td></tr>
+          <tr><td><b>Ваш номер в Telegram</b><br><span class="muted">только цифры</span></td><td>Отправить <code>/id</code> своему боту</td><td>Кабинет → «Подключение» → «3. Владельцы»</td></tr>
+          <tr><td><b>Команда для группы</b></td><td>Кабинет показывает её сам, кнопка «Скопировать»</td><td>Сообщением в группу флористов</td></tr>
+          <tr><td><b>Токен ЮKassa</b></td><td>Личный кабинет ЮKassa → Интеграция → Доступы к магазину → Токены для MCP-сервера</td><td>Кабинет → «Подключение» → «4. Платежи ЮKassa»</td></tr>
+          <tr><td><b>Ссылка на кабинет</b></td><td>Открывается сама после шага 1. Если потеряли, напишите боту <code>/admin</code></td><td>В закладки браузера</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="muted">Ключ бота, токен ЮKassa и ссылку на кабинет никому не пересылайте. Если ключ бота мог попасть к чужим, отправьте @BotFather <code>/revoke</code>, выберите бота и вставьте новый ключ в кабинет.</p>
+  </div>
+</section>
+
+<section aria-labelledby="cheat-h">
+  <div class="in">
+    <h2 id="cheat-h">Шпаргалки на каждый день</h2>
+    <p class="muted noprint">Страницу можно распечатать (Ctrl+P или ⌘P) и повесить у рабочего стола.</p>
+    <div class="cheat">
+      <div class="card">
+        <h3>Флористу (в группе)</h3>
+        <ul>
+          <li>Пришло задание → нажмите <b>«Взял»</b>.</li>
+          <li>Собрали букет → сфотографируйте и отправьте фото <b>ответом на задание</b> (смахните сообщение с заданием влево). Бот сам перешлёт фото покупателю.</li>
+          <li>Продали цветы на кассе → напишите <code>/sold L09 2</code> (партия и сколько штук), чтобы бот не предлагал проданное.</li>
+          <li><code>/stock</code> — что осталось, с кнопками «−1».</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Владельцу (личный чат с ботом)</h3>
+        <ul>
+          <li>О каждой оплате бот пишет сам.</li>
+          <li><code>/orders</code> — заказы за сутки.</li>
+          <li><code>/stock</code> — остатки.</li>
+          <li><code>/admin</code> — ссылка на кабинет.</li>
+          <li>Отправьте таблицу остатков файлом — бот обновит склад.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Что видит покупатель</h3>
+        <ul>
+          <li>Пишет пожелание обычными словами.</li>
+          <li>Получает до трёх букетов с ценой.</li>
+          <li>«Беру» — цветы отложены за ним на 15 минут.</li>
+          <li>Платит по ссылке ЮKassa.</li>
+          <li>Получает фото готового букета: «Нравится» или «Поправить».</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section aria-labelledby="faq-h">
+  <div class="in faq">
+    <h2 id="faq-h">Если что-то не получается</h2>
+    <details><summary>Кабинет пишет, что ключ бота не подошёл</summary><p>Скопируйте ключ из сообщения @BotFather заново, целиком, без пробелов. Если не помогло, отправьте @BotFather <code>/token</code>, выберите бота и вставьте ключ из ответа.</p></details>
+    <details><summary>Группы нет в списке «Чат флористов»</summary><p>Проверьте, что бот добавлен в группу участником, и напишите в группе команду с адресом бота: <code>/start@адрес_бота</code>. Потом обновите страницу кабинета.</p></details>
+    <details><summary>Задания не приходят в группу</summary><p>В кабинете, в блоке «2. Чат флористов», должна быть выбрана и сохранена именно эта группа. После сохранения бот здоровается в группе: если приветствия не было, нажмите «Сохранить» ещё раз.</p></details>
+    <details><summary>Бот отвечает «Эта команда для владельца»</summary><p>Ваш номер не записан во владельцы. Отправьте боту <code>/id</code> и впишите номер в блок «3. Владельцы» (шаг 4).</p></details>
+    <details><summary>Бот пишет, что букет не собрать</summary><p>Под это пожелание не хватает цветов на складе. Попросите покупателя поднять бюджет или выбрать другие цвета, а лучше обновите остатки (шаг 7).</p></details>
+    <details><summary>Покупатель оплатил, а бот молчит</summary><p>Подождите до минуты: бот сам сверяет оплаты с ЮKassa. Все платежи видны в кабинете на вкладке «Оплаты · MCP».</p></details>
+    <details><summary>Цветы купили на кассе, пока покупатель выбирал</summary><p>Бот сам предложит покупателю замену той же роли, по возможности того же цвета, в рамках бюджета. Покупатель соглашается кнопкой «Согласен».</p></details>
+  </div>
+</section>
+
+<footer>
+  <div class="in">
+    <p>На хакатоне сервис подключения и кабинеты работают на ноутбуке команды, поэтому кнопка «Подключить мастерскую» и кабинет открываются только на нём. В продукте это обычный адрес в интернете.</p>
+    <p><a href="./">← На главную «Последний букет»</a></p>
+  </div>
+</footer>
+
+</body>
+</html>
