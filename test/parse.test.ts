@@ -272,16 +272,18 @@ describe('срок с точностью до 15 минут', () => {
     expect(parsed.recognized.join(' ')).not.toContain('12:00');
   });
 
-  it('вечер без минут ставится на начало названного часа', async () => {
+  it('время суток без названного часа сохраняет срок только как день', async () => {
     const { parser: p } = parser({
       ...BUDGET_3000,
       occasion: 'date',
       mood: 'romantic',
       deadline_day: 'today',
-      deadline_hour: 'hour19',
+      deadline_hour: 'none',
     });
     const parsed = await p.parse('На свидание сегодня вечером, романтично, до 3 000 ₽', realView, rules, now);
-    expect(parsed.wish.deadline).toBe('2026-12-05T16:00:00.000Z');
+    expect(parsed.wish.deadline).toBe('2026-12-05');
+    expect(parsed.recognized.join(' ')).toContain('срок 05.12');
+    expect(parsed.recognized.join(' ')).not.toContain('19:00');
   });
 
   it('час вне 0–23 — ошибка разбора', async () => {
