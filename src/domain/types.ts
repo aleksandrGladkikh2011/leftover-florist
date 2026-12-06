@@ -105,3 +105,16 @@ export function kopToRub(kop: number): string {
 export function formatRub(kop: number): string {
   return `${Math.round(kop / 100).toLocaleString('ru-RU').replace(/,/g, ' ')} ₽`;
 }
+
+/**
+ * Подпись бюджета для покупателя: названная сумма или потолок, если сумма не названа.
+ * Одна и та же строка в сводке пожелания и в ответе на уточнение фильтров.
+ */
+export function budgetLabel(wish: Wish, budget?: { kind: string; fromRub?: number }): string {
+  if (budget?.kind === 'max' && budget.fromRub !== undefined) return `до ${formatRub(budget.fromRub * 100)}`;
+  if (budget?.kind === 'about' && budget.fromRub !== undefined) return `около ${formatRub(budget.fromRub * 100)}`;
+  if (budget?.kind === 'min' && budget.fromRub !== undefined) {
+    return `от ${formatRub(budget.fromRub * 100)} (потолок ${formatRub(wish.budgetMaxKop)})`;
+  }
+  return `до ${formatRub(wish.budgetMaxKop)}`;
+}

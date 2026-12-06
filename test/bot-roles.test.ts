@@ -41,6 +41,9 @@ const QUERY: EngineQuery = {
 };
 
 class FakeWishParser implements WishParser {
+  async refine(): Promise<never> {
+    throw new Error('не используется');
+  }
   async parse(text: string): Promise<ParsedWish> {
     return {
       wish: { ...WISH, text },

@@ -1,6 +1,6 @@
 import { formatDeadline } from '../domain/deadline.js';
 import type { PricedProposal, Role, Wish } from '../domain/types.js';
-import { formatRub } from '../domain/types.js';
+import { budgetLabel, formatRub } from '../domain/types.js';
 import type { StockView } from '../pricing/stock-view.js';
 
 const ROLE_RU: Record<Role, string> = { focal: 'акцент', secondary: 'второстепенный', filler: 'заполнитель', greenery: 'зелень' };
@@ -54,19 +54,11 @@ export function card(p: PricedProposal, view: StockView, index?: number): string
 }
 
 export function wishSummary(w: Wish, budget?: { kind: string; fromRub?: number }): string {
-  const budgetText =
-    budget?.kind === 'max' && budget.fromRub !== undefined
-      ? `до ${formatRub(budget.fromRub * 100)}`
-      : budget?.kind === 'about' && budget.fromRub !== undefined
-        ? `около ${formatRub(budget.fromRub * 100)}`
-        : budget?.kind === 'min' && budget.fromRub !== undefined
-          ? `от ${formatRub(budget.fromRub * 100)} (потолок ${formatRub(w.budgetMaxKop)})`
-          : `до ${formatRub(w.budgetMaxKop)}`;
   const parts = [
     w.occasion && `повод: ${w.occasion}`,
     w.palette && `палитра: ${w.palette}`,
     `размер ${w.size}`,
-    budgetText,
+    budgetLabel(w, budget),
     w.deadline && `к ${formatDeadline(w.deadline)}`,
     w.exclude.length ? `без: ${w.exclude.join(', ')}` : '',
   ].filter(Boolean);

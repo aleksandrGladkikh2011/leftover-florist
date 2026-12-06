@@ -57,6 +57,14 @@ export function setProposalStatus(db: DB, id: number, status: string) {
   db.prepare('UPDATE proposals SET status = ? WHERE id = ?').run(status, id);
 }
 
+/**
+ * Карточки прежних условий после уточнения фильтров: их состав больше не соответствует
+ * фильтрам, поэтому выбрать их нельзя. История остаётся в базе.
+ */
+export function supersedeProposals(db: DB, wishId: number) {
+  db.prepare("UPDATE proposals SET status = 'superseded' WHERE wish_id = ? AND status IN ('shown', 'offered')").run(wishId);
+}
+
 export function getOrder(db: DB, id: number): OrderRow | undefined {
   return db.prepare('SELECT * FROM orders WHERE id = ?').get(id) as OrderRow | undefined;
 }

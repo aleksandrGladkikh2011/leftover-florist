@@ -8,6 +8,7 @@ import type { Rules, Size, Wish } from '../domain/types.js';
 import type { EngineQuery } from '../engine/compose.js';
 import type { StockView } from '../pricing/stock-view.js';
 import { deadlineIso, sizeForBudget, type ResolvedBudget } from './questions.js';
+import type { RefinedWish } from './refine.js';
 import { DEFAULT_BUDGET_KOP, parseContext, type ParsedWish, type WishParser } from './wish-parser.js';
 
 const OCCASIONS: [RegExp, string][] = [
@@ -143,5 +144,10 @@ export class RuleWishParser implements WishParser {
       excludedSpeciesIds,
     };
     return { wish, query, recognized, decisionModel: 'правила', budget };
+  }
+
+  /** Уточнение фильтров разбирает только модель; без неё бот оставляет прежние варианты */
+  async refine(): Promise<RefinedWish> {
+    throw new Error('уточнение без модели принятия решений недоступно');
   }
 }
