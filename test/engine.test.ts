@@ -64,6 +64,43 @@ describe('подбор из свободных остатков', () => {
     }
   });
 
+  it('валидный кандидат за пределами первых 24 ранжированных попадает в предложение', () => {
+    const focal = stock.lots.find((lot) => lot.speciesId === 'rose_spray')!;
+    const secondary = stock.lots.find((lot) => lot.speciesId === 'eustoma')!;
+    const greenery = stock.lots.find((lot) => lot.speciesId === 'eucalyptus')!;
+    const rejectedFront = Array.from({ length: 25 }, (_, i) => ({
+      ...focal,
+      id: `A-${String(i).padStart(2, '0')}`,
+      color: 'красный',
+      colorFamily: 'красный',
+      hex: '#B3122E',
+      receivedAt: now.toISOString(),
+      qty: 2,
+    }));
+    const validFocal = {
+      ...focal,
+      id: 'Z-valid',
+      color: 'розовый',
+      colorFamily: 'розовый',
+      hex: '#E89AB0',
+      receivedAt: now.toISOString(),
+      qty: 2,
+    };
+    const fixtureLots = [
+      ...rejectedFront,
+      validFocal,
+      { ...secondary, id: 'S-secondary', receivedAt: now.toISOString(), qty: 3 },
+      { ...greenery, id: 'Y-greenery', receivedAt: now.toISOString(), qty: 2 },
+    ];
+    const fixtureView = makeStockView(stock.species, fixtureLots, new Map(), now);
+    const paletteWish = { ...wish, palette: 'нежная' };
+    const res = composeFromStock(paletteWish, { ...query, mood: 'any' }, fixtureView, rules);
+
+    expect(res.proposals).toHaveLength(1);
+    expect(res.proposals[0].lines.some((line) => line.lotId === 'Z-valid')).toBe(true);
+    expect(validateProposal(res.proposals[0], paletteWish, fixtureView, rules).ok).toBe(true);
+  });
+
   it('при нехватке остатков вариант не берёт больше свободного, а если не собрать — вариантов нет', () => {
     const thin = stock.lots.map((l) => ({ ...l, qty: 1 }));
     const thinView = makeStockView(stock.species, thin, new Map(), now);

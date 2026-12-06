@@ -3,11 +3,11 @@ import { createHash } from 'node:crypto';
 import { InputFile, type Bot } from 'grammy';
 import type { Update } from 'grammy/types';
 import { createBot } from '../src/bot/bot.js';
-import { openDb, seedIfEmpty } from '../src/db/db.js';
+import { openDb, seedIfEmpty, type DB } from '../src/db/db.js';
 import { loadRules, loadStockSeed } from '../src/data/load.js';
 import { MockYooKassaMcp } from '../src/mcp/yookassa.js';
 import { Guard } from '../src/guard/guard.js';
-import { stockView } from '../src/db/stock.js';
+import { adjustLot, getLots, stockView } from '../src/db/stock.js';
 import { composeFromStock, type EngineQuery } from '../src/engine/compose.js';
 import { renderBouquetPng } from '../src/engine/render.js';
 import { formatRub, type Wish } from '../src/domain/types.js';
@@ -65,7 +65,18 @@ const parsed = (wish: Wish): ParsedWish => ({
 
 type Call = { method: string; payload: Record<string, any> }; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-function setup(parser: WishParser) {
+class StockDepletingWishParser implements WishParser {
+  constructor(private readonly db: DB) {}
+
+  async parse(text: string): Promise<ParsedWish> {
+    for (const lot of getLots(this.db)) {
+      if (lot.qty > 0) adjustLot(this.db, lot.id, -lot.qty, 'продано во время разбора', 'test');
+    }
+    return { ...parsed(WISH), wish: { ...WISH, text } };
+  }
+}
+
+function setup(parser: WishParser | ((db: DB) => WishParser)) {
   const db = openDb(':memory:');
   const seed = loadStockSeed();
   seedIfEmpty(db, seed.species, seed.lots);
@@ -75,7 +86,7 @@ function setup(parser: WishParser) {
     db,
     rules,
     guard,
-    wishParser: parser,
+    wishParser: typeof parser === 'function' ? parser(db) : parser,
     roles: { adminIds: [], floristChatId: undefined },
     previewBaseUrl: 'https://example.com/preview/',
   });
@@ -156,6 +167,15 @@ describe('бот: карточка уходит фотографией', () => {
       expect(payload.caption).toContain(p!.name);
       expect(payload.caption).toContain(formatRub(p!.price.totalKop));
     }
+  });
+
+  it('обновляет склад после разбора до подбора и не предлагает уже проданные партии', async () => {
+    const s = setup((db) => new StockDepletingWishParser(db));
+    await s.bot.handleUpdate(update(WISH.text));
+
+    expect(s.calls.filter((c) => c.method === 'sendPhoto')).toHaveLength(0);
+    const replies = s.calls.filter((c) => c.method === 'sendMessage').map((c) => String(c.payload.text));
+    expect(replies.some((text) => text.includes('Из сегодняшних остатков под это пожелание букет не собрать.'))).toBe(true);
   });
 
   it('нулевой бюджет: отказ называет ноль и минимальную цену, карточки не отправляются', async () => {

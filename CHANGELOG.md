@@ -2,10 +2,10 @@
 
 Короткие записи для коллег: что изменилось в поведении и зачем. Новые записи сверху.
 
-## 2026-12-06 — proposal cards without the 3D button, higher PNG camera
+## 2026-12-06 — карточки без кнопки 3D и камера PNG выше
 
-- Proposal cards no longer show the «Посмотреть в 3D» (View in 3D) button: the buyer sees the composition photo and the choose button. The internal 3D page `docs/preview/` stays.
-- The `three-quarter` PNG camera is raised: pitch 0.36 → 0.8, zoom 1. The composition and PNG size are unchanged; the whole bouquet stays in frame with at least 24 px margins.
+- В карточках больше нет кнопки «Посмотреть в 3D»: покупатель видит фото состава и кнопку выбора. Внутренняя 3D-страница `docs/preview/` сохранена.
+- Камера PNG в режиме `three-quarter` поднята: угол 0,36 → 0,8, zoom 1. Состав и размер PNG не меняются; букет целиком остаётся в кадре с отступом не менее 24 px.
 
 ## 2026-12-06 — сохраняем ограничения срока, бюджета и свежести
 

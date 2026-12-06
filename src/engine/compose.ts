@@ -36,7 +36,6 @@ export interface ComposeFromStockResult {
   rejected: RejectedCandidate[];
 }
 
-const MAX_CANDIDATES = 24;
 const MAX_PROPOSALS = 3;
 
 export function composeFromStock(wish: Wish, query: EngineQuery, view: StockView, rules: Rules): ComposeFromStockResult {
@@ -80,7 +79,7 @@ export function composeFromStock(wish: Wish, query: EngineQuery, view: StockView
   const candidates: { items: { speciesId: string; species: CatalogEntry; count: number }[]; title: string; explanation: string }[] = [];
   const seenSignatures = new Set<string>();
   for (const catalog of variants) {
-    for (const candidate of solveBouquets(catalog, solvedQuery, MAX_CANDIDATES) as typeof candidates) {
+    for (const candidate of solveBouquets(catalog, solvedQuery, Infinity) as typeof candidates) {
       const signature = candidate.items
         .map((item) => `${item.speciesId}x${item.count}`)
         .sort()
