@@ -97,10 +97,14 @@ export function createBot(token: string, deps: AppDeps): { bot: Bot; events: Syn
         );
       }
       const { wish, query } = parsed;
-      const view = stockView(db);
       const wait = await ctx.reply(`Понял: ${esc(wishSummary(wish, parsed.budget))}.\nСобираю из того, что есть сейчас…`, HTML);
+      const view = stockView(db);
       const res = composeFromStock(wish, query, view, rules);
-      const wishId = saveWish(db, chatId, ctx.from!.id, wish);
+      const wishId = saveWish(db, chatId, ctx.from!.id, {
+        ...wish,
+        includeColors: query.includeColors,
+        requiredSpeciesGroups: query.requiredSpeciesGroups,
+      });
       await ctx.api.deleteMessage(chatId, wait.message_id).catch(() => undefined);
       if (!res.proposals.length) {
         // Явно названный ноль или сумма ниже минимальной цены — честный отказ, а не «нет остатков»

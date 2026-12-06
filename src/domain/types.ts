@@ -48,6 +48,8 @@ export interface Wish {
   budgetMaxKop: number;
   deadline?: string;
   exclude: string[];
+  includeColors?: string[];
+  requiredSpeciesGroups?: string[][];
 }
 
 export interface ProposalLine {
