@@ -6,6 +6,8 @@
 
 Покупатели и флористы работают в Telegram, владелец — в **кабинете мастерской** в браузере: токен бота, группа флористов, MCP-токен ЮKassa, остатки и дашборды. Новая мастерская подключается на странице «Подключить мастерскую»: название → свой кабинет поднимается сразу. Лендинг: https://aleksandrgladkikh2011.github.io/leftover-florist/
 
+**Для жюри:** [демо за 5 минут](https://aleksandrgladkikh2011.github.io/leftover-florist/demo.html) · бот [@leftover_florist_bot](https://t.me/leftover_florist_bot) · тестовая карта `5555 5555 5555 4444`.
+
 Инструкция простыми словами для владельца мастерской: https://aleksandrgladkikh2011.github.io/leftover-florist/guide.html. Подробная, с запуском платформы: [GUIDE.md](GUIDE.md).
 
 ## Что делает агент

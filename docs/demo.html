@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Демо для жюри — Последний букет</title>
+<meta name="description" content="Как за 5 минут пройти демо «Последнего букета»: заказ в Telegram, оплата тестовой картой ЮKassa, кабинет мастерской.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tenor+Sans&family=Onest:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+:root {
+  --paper: #F1F3EE; --surface: #FFFFFF; --ink: #15231D; --muted: #55665E; --line: #CCD5CE;
+  --stem: #3F6B57; --stem-soft: #E1ECE5; --petal: #B4405B; --petal-soft: #F6E3E7; --on-petal: #FFFFFF;
+  --tag: #E4D2AE; --tag-ink: #4A3B22; --amber: #9A6A1C; --amber-soft: #F7ECD6;
+  --f-display: "Tenor Sans", "Onest", Georgia, serif;
+  --f-body: "Onest", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #0F1714; --surface: #16211C; --ink: #E5ECE7; --muted: #9AABA2; --line: #2B3A33;
+    --stem: #84B9A1; --stem-soft: #183028; --petal: #F0849B; --petal-soft: #3A1E26; --on-petal: #2A0F17;
+    --tag: #3C3324; --tag-ink: #EAD9B6; --amber: #E3B66A; --amber-soft: #33291A;
+  }
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--f-body); font-size: 17px; line-height: 1.55; }
+a { color: inherit; }
+.in { max-width: 880px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { margin: 0; font-weight: 400; text-wrap: balance; }
+h1, h2 { font-family: var(--f-display); letter-spacing: -0.01em; }
+h1 { font-size: clamp(34px, 5.4vw, 56px); line-height: 1.05; }
+h2 { font-size: clamp(26px, 3.4vw, 36px); line-height: 1.1; }
+h3 { font-size: 19px; font-weight: 600; }
+p { margin: 0; }
+code { font: 500 14px var(--f-mono); background: var(--stem-soft); color: var(--stem); padding: 1px 6px; border-radius: 4px; word-break: break-word; }
+.eyebrow { font: 500 12px var(--f-mono); text-transform: uppercase; letter-spacing: 0.12em; color: var(--stem); }
+.muted { color: var(--muted); }
+.btn { display: inline-flex; align-items: center; gap: 8px; font: 600 16px var(--f-body); text-decoration: none; padding: 12px 20px; border-radius: 999px; border: 1.5px solid transparent; }
+.btn-main { background: var(--petal); color: var(--on-petal); }
+.btn-ghost { border-color: var(--line); }
+.btn:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--stem); outline-offset: 3px; }
+
+nav.top { padding-block: 18px; }
+nav.top .in { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-family: var(--f-display); font-size: 20px; }
+.brand svg { width: 26px; height: 26px; }
+
+header { padding-block: 24px 36px; }
+header .in { display: flex; flex-direction: column; gap: 16px; }
+.lead { font-size: 20px; color: var(--muted); max-width: 52ch; }
+
+section { padding-block: 36px; border-top: 1px solid var(--line); }
+section .in { display: flex; flex-direction: column; gap: 18px; }
+
+.need { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.need div { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+.need b { display: block; margin-bottom: 2px; }
+.need span { font-size: 15px; color: var(--muted); }
+
+.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 16px; counter-reset: s; }
+.steps > li { counter-increment: s; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 20px 22px; display: grid; grid-template-columns: 52px 1fr; gap: 6px 14px; }
+.steps > li::before { content: counter(s); grid-row: span 3; font-family: var(--f-display); font-size: 40px; line-height: 1; color: var(--petal); }
+.steps h3 { align-self: center; }
+.steps .why { color: var(--muted); font-size: 16px; }
+.steps ol { margin: 6px 0 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
+.steps ol li::marker { color: var(--stem); font-weight: 600; }
+.later { display: inline-block; font: 500 12px var(--f-mono); text-transform: uppercase; letter-spacing: .08em; color: var(--amber); background: var(--amber-soft); padding: 2px 8px; border-radius: 999px; margin-left: 8px; vertical-align: middle; }
+.done { margin-top: 10px; font-size: 15.5px; background: var(--stem-soft); color: var(--ink); border-radius: 10px; padding: 9px 12px; }
+.done::before { content: "✓ "; color: var(--stem); font-weight: 600; }
+.warn { margin-top: 10px; font-size: 15.5px; background: var(--amber-soft); border-radius: 10px; padding: 9px 12px; }
+.warn::before { content: "! "; color: var(--amber); font-weight: 700; }
+@media (max-width: 560px) { .steps > li { grid-template-columns: 1fr; } .steps > li::before { grid-row: auto; font-size: 32px; } }
+
+table { width: 100%; border-collapse: collapse; font-size: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 500 12px var(--f-mono); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); background: var(--stem-soft); }
+tr:last-child td { border-bottom: 0; }
+td code { white-space: nowrap; word-break: normal; }
+.scroll { overflow-x: auto; }
+
+.cheat { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
+.card ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; font-size: 16px; }
+
+.faq details { border-bottom: 1px solid var(--line); padding-block: 14px; }
+.faq summary { cursor: pointer; font-size: 18px; font-weight: 500; list-style: none; display: flex; justify-content: space-between; gap: 16px; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; font-family: var(--f-mono); color: var(--stem); }
+.faq details[open] summary::after { content: "−"; }
+.faq details p { color: var(--muted); margin-top: 8px; font-size: 16px; }
+
+footer { padding-block: 28px 40px; font-size: 14px; color: var(--muted); border-top: 1px solid var(--line); }
+@media print { nav.top, .noprint { display: none; } body { font-size: 14px; } .steps > li, .card { break-inside: avoid; } }
+</style>
+</head>
+<body>
+
+<nav class="top" aria-label="Навигация">
+  <div class="in">
+    <a class="brand" href="./" aria-label="Последний букет — на главную">
+      <svg viewBox="0 0 26 26" aria-hidden="true"><path d="M13 25 V11" stroke="var(--stem)" stroke-width="1.8" fill="none"/><path d="M13 17 C9 16 7 13 7 10" stroke="var(--stem)" stroke-width="1.6" fill="none"/><circle cx="13" cy="7" r="5" fill="var(--petal)"/><circle cx="7" cy="9" r="2.4" fill="var(--stem)"/></svg>
+      Последний букет
+    </a>
+    <a class="btn btn-ghost" href="./">← На главную</a>
+  </div>
+</nav>
+
+<header>
+  <div class="in">
+    <span class="eyebrow">Демо для жюри · 5 минут</span>
+    <h1>Купите букет из остатков — и посмотрите, что видит мастерская</h1>
+    <p class="lead">Бот работает на тестовом складе мастерской и тестовом магазине ЮKassa через MCP. Настоящие деньги не списываются.</p>
+    <div style="display:flex;gap:12px;flex-wrap:wrap"><a class="btn btn-main" href="https://t.me/leftover_florist_bot">Открыть бота в Telegram</a><a class="btn btn-ghost" href="https://github.com/aleksandrGladkikh2011/leftover-florist">Код на GitHub</a></div>
+  </div>
+</header>
+
+<section aria-labelledby="buyer-h">
+  <div class="in">
+    <h2 id="buyer-h">1. Вы — покупатель</h2>
+    <ol class="steps">
+      <li>
+        <h3>Напишите пожелание</h3>
+        <p class="why">Обычными словами, как в мессенджере цветочного магазина.</p>
+        <div>
+          <ol>
+            <li>Откройте <a href="https://t.me/leftover_florist_bot"><b>@leftover_florist_bot</b></a> и нажмите <b>«Запустить»</b>.</li>
+            <li>Нажмите готовый пример или напишите своё, например: <i>«маме нежное без лилий около 5 тысяч к 18:00»</i> или <i>«учительнице за 2к к полвосьмого утра»</i>.</li>
+          </ol>
+          <p class="done">Модель Jev разбирает повод, палитру, бюджет, срок и запреты, а подборщик собирает до трёх букетов только из того, что сейчас есть на складе: с картинкой, ценой и расшифровкой.</p>
+        </div>
+      </li>
+      <li>
+        <h3>Выберите букет</h3>
+        <p class="why">Нажмите <b>«Беру — N ₽»</b> под понравившимся вариантом.</p>
+        <div><p class="done">Стебли отложены за вами на 15 минут, цена зафиксирована в заказе.</p></div>
+      </li>
+      <li>
+        <h3>Оплатите тестовой картой</h3>
+        <p class="why">Нажмите <b>«Оплатить»</b>: ссылку на оплату бот создал через <code>create_payment</code> MCP ЮKassa.</p>
+        <div>
+          <ol>
+            <li>Номер карты: <code>5555 5555 5555 4444</code></li>
+            <li>Срок — любая будущая дата, CVC — любые три цифры.</li>
+          </ol>
+          <p class="done">Через несколько секунд бот напишет «Оплачено ✓»: статус он берёт только из ЮKassa (<code>get_payment</code>), а не со слов покупателя.</p>
+        </div>
+      </li>
+      <li>
+        <h3>Получите фото букета</h3>
+        <p class="why">После оплаты задание со слоями сборки уходит в группу флористов. Флорист нажимает «Взял», собирает и отвечает фото — бот пересылает его вам с кнопками «Нравится» и «Поправить».</p>
+        <div><p class="warn">Флористы мастерской работают в закрытой группе, поэтому фото придёт, когда кто-то из команды соберёт заказ. На защите покажем этот шаг вживую.</p></div>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section aria-labelledby="owner-h">
+  <div class="in">
+    <h2 id="owner-h">2. Вы — владелец мастерской</h2>
+    <p class="muted">Ссылку входа в кабинет мы передали вместе с заявкой: она даёт права владельца, поэтому не публикуем её на сайте.</p>
+    <ol class="steps">
+      <li>
+        <h3>Откройте кабинет по ссылке из заявки</h3>
+        <div>
+          <ol>
+            <li><b>Дашборд</b> — ваш заказ уже в выручке и в воронке «пожелание → Беру → оплата», плюс стебли, спасённые от списания.</li>
+            <li><b>Заказы</b> — статусы обновляются сами каждые несколько секунд.</li>
+            <li><b>Оплаты · MCP</b> — каждый вызов MCP ЮKassa по вашему заказу: <code>create_payment</code>, <code>get_payment</code>, <code>get_payments</code>.</li>
+            <li><b>Остатки</b> — скачать таблицу, поправить в Excel, загрузить: «было → стало» перед применением.</li>
+            <li><b>Подключение</b> — так любая мастерская подключает свой бот, группу флористов и свой магазин ЮKassa без разработки.</li>
+          </ol>
+        </div>
+      </li>
+    </ol>
+    <p class="muted">Как мастерская подключается с нуля — в <a href="guide.html">пошаговой инструкции</a>.</p>
+  </div>
+</section>
+
+<section aria-labelledby="check-h">
+  <div class="in">
+    <h2 id="check-h">Что попробовать, чтобы проверить агента</h2>
+    <div class="cheat">
+      <div class="card"><h3>Запреты и бюджет</h3><ul><li>«без роз, до 3 000»</li><li>«от 10 тысяч, ярко»</li><li>«за 0 рублей» — честный отказ с минимальной ценой</li></ul></div>
+      <div class="card"><h3>Сроки</h3><ul><li>«к 8:40 завтра» — округление вниз до 8:30</li><li>«к полвосьмого утра»</li><li>без срока — «как можно скорее»</li></ul></div>
+      <div class="card"><h3>Деньги считает код</h3><ul><li>Попросите в чате скидку — сумма платежа не изменится</li><li>Нажмите «Оплатить» дважды — та же ссылка, второго платежа нет</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="in">
+    <p>MVP для хакатона «Агентизация платежей с MCP ЮKassa», 5–6 декабря 2026. Склад, мастерская и магазин ЮKassa — тестовые.</p>
+    <p><a href="./">← На главную «Последний букет»</a> · <a href="https://github.com/aleksandrGladkikh2011/leftover-florist">github.com/aleksandrGladkikh2011/leftover-florist</a></p>
+  </div>
+</footer>
+
+</body>
+</html>
